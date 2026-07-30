@@ -235,7 +235,7 @@ export default function FormularioCadastroBoleto({ configuracao }: { configuraca
   const classesInput = `w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm focus:outline-none focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 ${configuracao.classesTema.foco}`;
 
   return (
-    <div className="min-h-screen bg-gray-50 transition-colors duration-300 dark:bg-slate-950">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-emerald-50 transition-colors duration-300 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-8">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">

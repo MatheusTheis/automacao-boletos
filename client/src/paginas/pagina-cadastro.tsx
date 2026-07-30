@@ -367,7 +367,7 @@ export default function PaginaCadastro() {
     : 'Digite o nosso número';
 
   return (
-    <div className="min-h-screen bg-gray-50 transition-colors duration-300 dark:bg-slate-950">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-emerald-50 transition-colors duration-300 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-8">
           <div className="flex flex-wrap items-start justify-between gap-3">

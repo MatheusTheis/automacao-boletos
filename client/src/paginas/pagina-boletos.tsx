@@ -8,7 +8,7 @@ import BotaoAlternarTema from '../componentes/compartilhado/botao-alternar-tema'
 import BotaoVerificarAtualizacoes from '../componentes/compartilhado/botao-verificar-atualizacoes';
 import { montarUrlApi } from '../servicos/api';
 import { parsearArquivoRemessa } from '../servicos/parser-remessa';
-import { EmpresaSistema, ModoResumoBusca, RespostaBoletos } from '../tipos/boletos';
+import { EmpresaSistema, ModoResumoBusca, RespostaBoletos, RespostaImportacaoPagos } from '../tipos/boletos';
 
 const CHAVE_ANO_POR_EMPRESA = 'filtro-ano-empresa-boletos-v1';
 const CAMPOS_PADRAO_EMPRESA = ['CLIENTE', 'NOSSO NUMERO', 'VALOR', 'EMISSAO', 'VENCIMENTO', 'SITUACAO'];
@@ -32,6 +32,7 @@ export default function PaginaBoletos() {
   const navigate = useNavigate();
   const inputArquivoRemessaRef = useRef<HTMLInputElement | null>(null);
   const inputPastaRemessaRef = useRef<HTMLInputElement | null>(null);
+  const inputPdfPagosRef = useRef<HTMLInputElement | null>(null);
   const [empresaSelecionada, setEmpresaSelecionada] = useState('');
   const [anoSelecionado, setAnoSelecionado] = useState('');
   const [filtroAnoMemoria, setFiltroAnoMemoria] = useState<Record<string, string>>(() => carregarFiltroAnoMemoria());
@@ -45,6 +46,9 @@ export default function PaginaBoletos() {
   const [pagina, setPagina] = useState(1);
   const [baixandoPdf, setBaixandoPdf] = useState(false);
   const [importandoRemessa, setImportandoRemessa] = useState(false);
+  const [overlayImportacaoFechado, setOverlayImportacaoFechado] = useState(false);
+  const [progressoImportacao, setProgressoImportacao] = useState<{ atual: number; total: number } | null>(null);
+  const [importandoPagos, setImportandoPagos] = useState(false);
   const [sidebarAberta, setSidebarAberta] = useState(false);
   const [modalEmpresaAberto, setModalEmpresaAberto] = useState(false);
   const [nomeNovaEmpresa, setNomeNovaEmpresa] = useState('');
@@ -429,6 +433,8 @@ export default function PaginaBoletos() {
 
     try {
       setImportandoRemessa(true);
+      setOverlayImportacaoFechado(false);
+      setProgressoImportacao(null);
 
       let linhasInvalidasTotal = 0;
       let arquivosSemRegistros = 0;
@@ -455,8 +461,9 @@ export default function PaginaBoletos() {
       let importados = 0;
       let duplicados = 0;
       let rejeitados = 0;
+      setProgressoImportacao({ atual: 0, total: registros.length });
 
-      for (const registro of registros) {
+      for (const [indice, registro] of registros.entries()) {
         const resposta = await fetch(montarUrlApi('/api/boletos'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -472,15 +479,16 @@ export default function PaginaBoletos() {
 
         if (resposta.ok) {
           importados += 1;
-          continue;
+        } else {
+          const corpoErro = await resposta.json().catch(() => null);
+          if (corpoErro?.codigo === 'DUPLICADO') {
+            duplicados += 1;
+          } else {
+            rejeitados += 1;
+          }
         }
 
-        const corpoErro = await resposta.json().catch(() => null);
-        if (corpoErro?.codigo === 'DUPLICADO') {
-          duplicados += 1;
-        } else {
-          rejeitados += 1;
-        }
+        setProgressoImportacao({ atual: indice + 1, total: registros.length });
       }
 
       if (importados > 0) {
@@ -511,11 +519,76 @@ export default function PaginaBoletos() {
       alert('Nao foi possivel importar a remessa. Verifique o formato dos arquivos e tente novamente.');
     } finally {
       setImportandoRemessa(false);
+      setProgressoImportacao(null);
+    }
+  };
+
+  const importarBoletosPagos = async (evento: React.ChangeEvent<HTMLInputElement>) => {
+    const arquivo = evento.target.files?.[0];
+    evento.target.value = '';
+
+    if (!arquivo) {
+      return;
+    }
+
+    if (!arquivo.name.toLowerCase().endsWith('.pdf')) {
+      alert('Selecione um arquivo PDF de titulos liquidados.');
+      return;
+    }
+
+    try {
+      setImportandoPagos(true);
+      setOverlayImportacaoFechado(false);
+
+      const formData = new FormData();
+      formData.append('arquivo', arquivo);
+      if (empresaSelecionada) {
+        formData.append('empresa', empresaSelecionada);
+      }
+
+      const resposta = await fetch(montarUrlApi('/api/pagos/importar'), {
+        method: 'POST',
+        body: formData,
+      });
+
+      const resultado = await resposta.json();
+
+      if (!resposta.ok) {
+        alert(`Erro ao importar PDF: ${resultado.erro || 'Falha desconhecida.'}`);
+        return;
+      }
+
+      const dados = resultado as RespostaImportacaoPagos;
+      if (dados.aplicados > 0) {
+        setPagina(1);
+        await Promise.all([refetch(), refetchMeses()]);
+      }
+
+      const partes = [
+        `PDF de ${dados.empresa} processado. ${dados.totalRegistros} titulo(s) no arquivo.`,
+        `${dados.aplicados} marcado(s) como pago automaticamente.`,
+      ];
+      if (dados.pendentes > 0) {
+        partes.push(
+          `${dados.pendentes} pendente(s) de conferencia (${dados.divergencias} com valor diferente, ${dados.naoEncontrados} nao encontrado(s) no sistema). Veja a aba "Conferencia de Pagamentos".`
+        );
+      }
+
+      alert(partes.join(' '));
+
+      if (dados.pendentes > 0) {
+        navigate('/conferencia-pagamentos');
+      }
+    } catch (erro) {
+      console.error('Erro ao importar boletos pagos:', erro);
+      alert('Nao foi possivel importar o PDF. Verifique o arquivo e tente novamente.');
+    } finally {
+      setImportandoPagos(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 transition-colors duration-300 dark:bg-slate-950">
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-blue-50 to-emerald-50 transition-colors duration-300 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
       <button
         type="button"
         onClick={() => setSidebarAberta(valor => !valor)}
@@ -674,6 +747,56 @@ export default function PaginaBoletos() {
         </div>
       </aside>
 
+      {(importandoRemessa || importandoPagos) && !overlayImportacaoFechado && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">
+          <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <div className="mb-2 flex items-start justify-between">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {importandoPagos ? 'Importando boletos pagos' : 'Importando remessa'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setOverlayImportacaoFechado(true)}
+                title="Fechar (a importacao continua em segundo plano)"
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="flex flex-col items-center gap-4 py-4">
+              <svg className="h-10 w-10 animate-spin text-blue-600" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+              </svg>
+
+              <p className="text-center text-sm text-slate-600 dark:text-slate-300">
+                {importandoPagos
+                  ? 'Lendo PDF de titulos liquidados...'
+                  : progressoImportacao
+                    ? `Processando ${progressoImportacao.atual} de ${progressoImportacao.total} boleto(s)...`
+                    : 'Lendo arquivo(s) de remessa...'}
+              </p>
+
+              {progressoImportacao && progressoImportacao.total > 0 && (
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                  <div
+                    className="h-full rounded-full bg-blue-600 transition-all"
+                    style={{ width: `${Math.round((progressoImportacao.atual / progressoImportacao.total) * 100)}%` }}
+                  />
+                </div>
+              )}
+            </div>
+
+            <p className="text-center text-xs text-slate-400 dark:text-slate-500">
+              Voce pode fechar esta janela; a importacao continua normalmente.
+            </p>
+          </div>
+        </div>
+      )}
+
       {modalEmpresaAberto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">
           <div className="w-full max-w-xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
@@ -791,8 +914,18 @@ export default function PaginaBoletos() {
               <BotaoVerificarAtualizacoes />
               <BotaoAlternarTema />
               <button
+                onClick={() => navigate('/conferencia-pagamentos')}
+                className="inline-flex items-center rounded-md border border-amber-400 bg-white px-4 py-2 text-sm font-medium text-amber-700 shadow-sm hover:bg-amber-50 dark:border-amber-600 dark:bg-slate-900 dark:text-amber-300 dark:hover:bg-slate-800"
+                title="Boletos pendentes de conferencia (divergencia ou nao encontrados)"
+              >
+                <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Conferência de Pagamentos
+              </button>
+              <button
                 onClick={() => navigate('/cadastro', { state: { empresaSelecionada } })}
-                className="inline-flex items-center rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-green-700"
+                className="inline-flex items-center rounded-md bg-gradient-to-r from-green-600 to-emerald-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-green-700 hover:to-emerald-600"
               >
                 <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -900,7 +1033,7 @@ export default function PaginaBoletos() {
             <button
               onClick={() => inputArquivoRemessaRef.current?.click()}
               disabled={importandoRemessa}
-              className="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-blue-700 hover:to-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
               title={`Importar um ou mais arquivos de remessa para ${nomeEmpresaAtual}`}
             >
               <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -921,10 +1054,30 @@ export default function PaginaBoletos() {
               {importandoRemessa ? 'Importando...' : 'Importar Pasta'}
             </button>
 
+            <input
+              ref={inputPdfPagosRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              className="hidden"
+              onChange={importarBoletosPagos}
+            />
+
+            <button
+              onClick={() => inputPdfPagosRef.current?.click()}
+              disabled={importandoPagos}
+              className="inline-flex items-center rounded-md bg-gradient-to-r from-emerald-600 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-600 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Importar PDF de titulos liquidados (boletos pagos) do banco"
+            >
+              <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              {importandoPagos ? 'Importando...' : 'Importar Boletos Pagos'}
+            </button>
+
             <button
               onClick={exportarPdfAtrasos}
               disabled={baixandoPdf}
-              className="inline-flex items-center rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center rounded-md bg-gradient-to-r from-red-600 to-rose-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-red-700 hover:to-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {baixandoPdf ? 'Gerando...' : 'Exportar PDF (Atrasos)'}
             </button>

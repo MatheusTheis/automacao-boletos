@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import dayjs from 'dayjs';
+import multer from 'multer';
 import { gerarPdfAtrasos } from './servicos/geracao-pdf-atrasos.js';
 import { calcularResumo, lerArquivosBoletos, lerBoletos, obterDiretorioBoletos } from './servicos/leitura-planilhas.js';
 import {
@@ -16,14 +17,23 @@ import {
   registrarNovoBoleto,
 } from './servicos/escrita-planilhas.js';
 import { cadastrarEmpresaComConfiguracao, listarEmpresas, normalizarIdEmpresa } from './servicos/empresas.js';
+import { parsearPdfPagos } from './servicos/importacao-pagos.js';
+import {
+  listarPendencias,
+  montarIdPendencia,
+  obterPendenciaPorId,
+  removerPendencia,
+  salvarPendencias,
+} from './servicos/conferencia-pagamentos.js';
 import XLSX from 'xlsx';
 import fs from 'fs';
-import { Boleto, Empresa, RespostaBoletos } from './tipos/boletos.js';
+import { Boleto, Empresa, ItemConferenciaPagamento, RespostaBoletos } from './tipos/boletos.js';
 
 const app = express();
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 3001);
 const CACHE_TTL = 10000;
+const uploadPdf = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
 
 let cache: { boletos: Boleto[]; timestamp: number } | null = null;
 
@@ -556,6 +566,160 @@ app.get('/api/excel/download', (req, res) => {
   } catch (erro) {
     console.error('Erro ao baixar arquivo Excel:', erro);
     return res.status(500).json({ erro: 'Erro ao baixar arquivo Excel' });
+  }
+});
+
+app.post('/api/pagos/importar', uploadPdf.single('arquivo'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ erro: 'Nenhum arquivo PDF enviado.' });
+    }
+
+    const empresaForcada =
+      typeof req.body?.empresa === 'string' && req.body.empresa.trim() ? normalizarEmpresa(req.body.empresa) : '';
+
+    const { empresaDetectada, registros } = await parsearPdfPagos(req.file.buffer);
+    const empresa = empresaForcada || empresaDetectada || '';
+
+    if (!empresa) {
+      return res
+        .status(400)
+        .json({ erro: 'Nao foi possivel identificar a empresa beneficiaria no PDF. Selecione uma empresa antes de importar.' });
+    }
+
+    if (registros.length === 0) {
+      return res.status(400).json({ erro: 'Nenhum registro de titulo liquidado encontrado no PDF.' });
+    }
+
+    const boletosSistema = obterBoletos().filter(boleto => boleto.empresa === empresa);
+    const agora = new Date().toISOString();
+    const pendencias: ItemConferenciaPagamento[] = [];
+    let aplicados = 0;
+
+    for (const registro of registros) {
+      const numeroNormalizado = normalizarNossoNumero(registro.nossoNumero);
+      const boletoEncontrado = boletosSistema.find(
+        boleto => normalizarNossoNumero(boleto.nossoNumero) === numeroNormalizado
+      );
+
+      if (!boletoEncontrado) {
+        pendencias.push({
+          id: montarIdPendencia(empresa, registro.nossoNumero),
+          empresa,
+          motivo: 'NAO_ENCONTRADO',
+          criadoEm: agora,
+          antes: null,
+          depois: registro,
+        });
+        continue;
+      }
+
+      const valorBate = Math.abs(boletoEncontrado.valor - registro.valorTitulo) < 0.01;
+
+      if (valorBate) {
+        marcarComoPago(boletoEncontrado, registro.dataPagamento, registro.valorDebitoCredito);
+        aplicados += 1;
+        continue;
+      }
+
+      pendencias.push({
+        id: montarIdPendencia(empresa, registro.nossoNumero),
+        empresa,
+        motivo: 'DIVERGENCIA_VALOR',
+        criadoEm: agora,
+        antes: boletoEncontrado,
+        depois: registro,
+      });
+    }
+
+    if (pendencias.length > 0) {
+      salvarPendencias(pendencias);
+    }
+
+    if (aplicados > 0) {
+      cache = null;
+    }
+
+    return res.json({
+      empresa,
+      totalRegistros: registros.length,
+      aplicados,
+      pendentes: pendencias.length,
+      divergencias: pendencias.filter(item => item.motivo === 'DIVERGENCIA_VALOR').length,
+      naoEncontrados: pendencias.filter(item => item.motivo === 'NAO_ENCONTRADO').length,
+    });
+  } catch (erro) {
+    console.error('Erro ao importar boletos pagos:', erro);
+    return res.status(500).json({ erro: 'Erro ao importar PDF de boletos pagos' });
+  }
+});
+
+app.get('/api/pagos/pendentes', (req, res) => {
+  try {
+    const empresa = typeof req.query.empresa === 'string' ? normalizarEmpresa(req.query.empresa) : undefined;
+    return res.json(listarPendencias(empresa));
+  } catch (erro) {
+    console.error('Erro ao listar pendencias de conferencia:', erro);
+    return res.status(500).json({ erro: 'Erro ao listar pendencias de conferencia' });
+  }
+});
+
+app.post('/api/pagos/pendentes/:id/aceitar', (req, res) => {
+  try {
+    const pendencia = obterPendenciaPorId(req.params.id);
+    if (!pendencia) {
+      return res.status(404).json({ erro: 'Pendencia nao encontrada' });
+    }
+
+    if (pendencia.motivo === 'DIVERGENCIA_VALOR' && pendencia.antes) {
+      const sucesso = marcarComoPago(
+        pendencia.antes,
+        pendencia.depois.dataPagamento,
+        pendencia.depois.valorDebitoCredito,
+        pendencia.depois.valorTitulo
+      );
+
+      if (!sucesso) {
+        return res.status(500).json({ erro: 'Erro ao aplicar pagamento na planilha' });
+      }
+    } else {
+      // O PDF do banco nao informa a data de emissao do titulo, entao usamos
+      // o vencimento como aproximacao ao criar um boleto que nao existia no sistema.
+      const resultado = registrarNovoBoleto({
+        empresa: pendencia.empresa,
+        cliente: pendencia.depois.nomePagador,
+        nossoNumero: pendencia.depois.nossoNumero,
+        valor: pendencia.depois.valorTitulo,
+        emissao: pendencia.depois.dataVencimento,
+        vencimento: pendencia.depois.dataVencimento,
+        situacaoInicial: `Pago ${dayjs(pendencia.depois.dataPagamento).format('DD/MM/YYYY')}`,
+      });
+
+      if (!resultado.sucesso) {
+        return res.status(400).json({ erro: resultado.erro });
+      }
+    }
+
+    removerPendencia(pendencia.id);
+    cache = null;
+    return res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao aceitar pendencia de conferencia:', erro);
+    return res.status(500).json({ erro: 'Erro ao aceitar pendencia de conferencia' });
+  }
+});
+
+app.post('/api/pagos/pendentes/:id/ignorar', (req, res) => {
+  try {
+    const removido = removerPendencia(req.params.id);
+    if (!removido) {
+      return res.status(404).json({ erro: 'Pendencia nao encontrada' });
+    }
+
+    return res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao ignorar pendencia de conferencia:', erro);
+    return res.status(500).json({ erro: 'Erro ao ignorar pendencia de conferencia' });
   }
 });
 

@@ -1,5 +1,6 @@
 # Dados da empresa
 boletos/*.xlsx
+boletos/_conferencia-pagamentos.json
 
 # Dependencias
 node_modules/

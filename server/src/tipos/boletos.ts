@@ -63,3 +63,24 @@ export interface RespostaBoletos {
     totalPages: number;
   };
 }
+
+export interface RegistroPagoPdf {
+  dataPagamento: string;
+  nomePagador: string;
+  nossoNumero: string;
+  seuNumero: string;
+  dataVencimento: string;
+  valorTitulo: number;
+  valorDebitoCredito: number;
+}
+
+export type MotivoPendenciaConferencia = 'DIVERGENCIA_VALOR' | 'NAO_ENCONTRADO';
+
+export interface ItemConferenciaPagamento {
+  id: string;
+  empresa: Empresa;
+  motivo: MotivoPendenciaConferencia;
+  criadoEm: string;
+  antes: Boleto | null;
+  depois: RegistroPagoPdf;
+}

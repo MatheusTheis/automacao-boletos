@@ -129,6 +129,7 @@ export function atualizarBoletoNaPlanilha(
     dataPagamento?: string;
     valorPago?: number;
     situacao?: string;
+    valorNovo?: number;
   }
 ): boolean {
   try {
@@ -151,6 +152,7 @@ export function atualizarBoletoNaPlanilha(
 
       const colunaNossoNumero = cabecalho.findIndex(coluna => coluna?.toString().toLowerCase().includes('nosso'));
       const colunaSituacao = cabecalho.findIndex(coluna => coluna?.toString().toLowerCase().includes('situ'));
+      const colunaValor = cabecalho.findIndex(coluna => coluna?.toString().toLowerCase().trim() === 'valor');
 
       if (colunaNossoNumero === -1 || colunaSituacao === -1) continue;
 
@@ -166,6 +168,11 @@ export function atualizarBoletoNaPlanilha(
               : dadosPagamento.dataPagamento
                 ? `Pago ${formatarDataBrasileira(dadosPagamento.dataPagamento)}`
                 : '';
+
+          if (typeof dadosPagamento.valorNovo === 'number' && colunaValor !== -1) {
+            linhas[i][colunaValor] = dadosPagamento.valorNovo;
+          }
+
           workbook.Sheets[nomeAba] = XLSX.utils.aoa_to_sheet(linhas);
           boletoAtualizado = true;
           break;
@@ -189,7 +196,7 @@ export function atualizarBoletoNaPlanilha(
   }
 }
 
-export function marcarComoPago(boleto: Boleto, dataPagamento: string, valorPago?: number): boolean {
+export function marcarComoPago(boleto: Boleto, dataPagamento: string, valorPago?: number, valorNovo?: number): boolean {
   const ano = new Date(boleto.vencimento).getFullYear();
   const arquivoExcel = montarNomeArquivoEmpresa(boleto.empresa, ano);
 
@@ -197,6 +204,7 @@ export function marcarComoPago(boleto: Boleto, dataPagamento: string, valorPago?
     dataPagamento,
     valorPago: valorPago || boleto.valor,
     situacao: `Pago ${formatarDataBrasileira(dataPagamento)}`,
+    valorNovo,
   });
 }
 
@@ -272,6 +280,7 @@ export function registrarNovoBoleto(dados: {
   valor: string | number;
   emissao: string;
   vencimento: string;
+  situacaoInicial?: string;
 }):
   | { sucesso: true; arquivo: string; aba: string }
   | { sucesso: false; erro: string; codigo?: 'DUPLICADO' } {
@@ -324,7 +333,7 @@ export function registrarNovoBoleto(dados: {
       valorNumerico,
       formatarDataBrasileira(emissaoIso),
       formatarDataBrasileira(vencimentoIso),
-      '',
+      dados.situacaoInicial || '',
     ]);
 
     workbook.Sheets[nomeAbaReal] = XLSX.utils.aoa_to_sheet(linhas);

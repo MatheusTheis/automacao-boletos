@@ -65,7 +65,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.linhas,
       valor: formatarMoeda(valores.total),
       valorOculto: mascararMoeda(),
-      cor: 'bg-blue-100 text-blue-800',
+      cor: 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white',
       icone: <IconeTotal />,
     },
     {
@@ -73,7 +73,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.pagos,
       valor: formatarMoeda(valores.pago),
       valorOculto: mascararMoeda(),
-      cor: 'bg-green-100 text-green-800',
+      cor: 'bg-gradient-to-br from-emerald-500 to-green-600 text-white',
       icone: <IconePago />,
     },
     {
@@ -81,7 +81,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.emAberto,
       valor: formatarMoeda(valores.emAberto),
       valorOculto: mascararMoeda(),
-      cor: 'bg-yellow-100 text-yellow-800',
+      cor: 'bg-gradient-to-br from-amber-400 to-yellow-600 text-white',
       icone: <IconeEmAberto />,
     },
     {
@@ -89,7 +89,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.atrasados,
       valor: formatarMoeda(valores.atrasado),
       valorOculto: mascararMoeda(),
-      cor: 'bg-red-100 text-red-800',
+      cor: 'bg-gradient-to-br from-rose-500 to-red-600 text-white',
       icone: <IconeAlerta />,
     },
     {
@@ -97,7 +97,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.vencemHoje,
       valor: 'Atencao',
       valorOculto: '*******',
-      cor: 'bg-orange-100 text-orange-800',
+      cor: 'bg-gradient-to-br from-orange-400 to-orange-600 text-white',
       icone: <IconeAlerta />,
     },
   ];
