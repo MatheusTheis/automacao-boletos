@@ -27,3 +27,9 @@ contextBridge.exposeInMainWorld('atualizacoes', {
     };
   },
 });
+
+contextBridge.exposeInMainWorld('sistema', {
+  escolherPasta: () => ipcRenderer.invoke('sistema:escolher-pasta'),
+  obterInicializacaoComWindows: () => ipcRenderer.invoke('sistema:obter-inicializacao'),
+  definirInicializacaoComWindows: ativo => ipcRenderer.invoke('sistema:definir-inicializacao', Boolean(ativo)),
+});

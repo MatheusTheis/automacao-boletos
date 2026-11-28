@@ -1,10 +1,23 @@
 import express from 'express';
 import cors from 'cors';
-import path from 'path';
 import dayjs from 'dayjs';
 import multer from 'multer';
 import { gerarPdfAtrasos } from './servicos/geracao-pdf-atrasos.js';
-import { calcularResumo, lerArquivosBoletos, lerBoletos, obterDiretorioBoletos } from './servicos/leitura-planilhas.js';
+import { calcularResumo } from './servicos/leitura-planilhas.js';
+import { invalidarCache, normalizarNossoNumero, obterBoletos, obterVersaoDados } from './servicos/repositorio-boletos.js';
+import { ErroImportacao, importarPdfPagos } from './servicos/importacoes.js';
+import {
+  adicionarPasta,
+  atualizarPasta,
+  definirIntervalo,
+  iniciarMonitoramento,
+  obterVerificacaoInicialConcluida,
+  obterStatus as obterStatusMonitoramento,
+  removerPasta,
+  verificarAgora,
+} from './servicos/monitoramento-pastas.js';
+import { iniciarBusca, obterEstadoBusca } from './servicos/localizador-pastas.js';
+import { aceitarItens, descartarItens, listarFilaRevisao } from './servicos/revisao-boletos.js';
 import {
   criarPeriodoEmBranco,
   desmarcarComoPago,
@@ -17,61 +30,18 @@ import {
   registrarNovoBoleto,
 } from './servicos/escrita-planilhas.js';
 import { cadastrarEmpresaComConfiguracao, listarEmpresas, normalizarIdEmpresa } from './servicos/empresas.js';
-import { parsearPdfPagos } from './servicos/importacao-pagos.js';
-import {
-  listarPendencias,
-  montarIdPendencia,
-  obterPendenciaPorId,
-  removerPendencia,
-  salvarPendencias,
-} from './servicos/conferencia-pagamentos.js';
+import { listarPendencias, obterPendenciaPorId, removerPendencia } from './servicos/conferencia-pagamentos.js';
 import XLSX from 'xlsx';
 import fs from 'fs';
-import { Boleto, Empresa, ItemConferenciaPagamento, RespostaBoletos } from './tipos/boletos.js';
+import { Boleto, Empresa, RespostaBoletos } from './tipos/boletos.js';
 
 const app = express();
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 3001);
-const CACHE_TTL = 10000;
 const uploadPdf = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
-
-let cache: { boletos: Boleto[]; timestamp: number } | null = null;
 
 app.use(cors());
 app.use(express.json());
-
-function obterBoletos(): Boleto[] {
-  const agora = Date.now();
-  if (cache && agora - cache.timestamp < CACHE_TTL) {
-    return cache.boletos;
-  }
-
-  const diretorioBoletos = obterDiretorioBoletos();
-
-  try {
-    const arquivos = lerArquivosBoletos();
-    let todosBoletos: Boleto[] = [];
-
-    for (const arquivo of arquivos) {
-      const caminhoArquivo = path.join(diretorioBoletos, arquivo);
-      const match = arquivo.match(/^(.*?)(20\d{2})\.xlsx$/i);
-      if (!match) continue;
-
-      const empresa = normalizarIdEmpresa(match[1] || '');
-      const ano = Number(match[2]);
-      if (!empresa) continue;
-      if (!Number.isFinite(ano)) continue;
-
-      todosBoletos = todosBoletos.concat(lerBoletos(caminhoArquivo, empresa, ano));
-    }
-
-    cache = { boletos: todosBoletos, timestamp: agora };
-    return todosBoletos;
-  } catch (erro) {
-    console.error('Erro ao carregar boletos:', erro);
-    return [];
-  }
-}
 
 function calcularEstatisticasEmpresa(empresa: Empresa, ano?: number) {
   const boletos = obterBoletos().filter(
@@ -102,10 +72,6 @@ function obterValorOrdenacao(boleto: Boleto, campo: string): number | string {
     default:
       return new Date(boleto.vencimento).getTime();
   }
-}
-
-function normalizarNossoNumero(valor: string): string {
-  return valor.replace(/[.\-\s]/g, '');
 }
 
 function normalizarEmpresa(valor: string): string {
@@ -239,7 +205,7 @@ app.post('/api/boletos', (req, res) => {
       return res.status(status).json({ erro: resultado.erro, codigo: resultado.codigo });
     }
 
-    cache = null;
+    invalidarCache();
     return res.status(201).json(resultado);
   } catch (erro) {
     console.error('Erro ao registrar boleto:', erro);
@@ -272,7 +238,7 @@ app.delete('/api/boletos', (req, res) => {
       return res.status(500).json({ erro: 'Erro ao excluir boleto' });
     }
 
-    cache = null;
+    invalidarCache();
     return res.json({ sucesso: true, mensagem: 'Boleto excluido com sucesso' });
   } catch (erro) {
     console.error('Erro ao excluir boleto:', erro);
@@ -378,7 +344,7 @@ app.post('/api/boletos/marcar-pago', (req, res) => {
       return res.status(500).json({ erro: 'Erro ao marcar boleto como pago' });
     }
 
-    cache = null;
+    invalidarCache();
     return res.json({ sucesso: true, mensagem: 'Boleto marcado como pago com sucesso' });
   } catch (erro) {
     console.error('Erro ao marcar boleto como pago:', erro);
@@ -415,7 +381,7 @@ app.post('/api/boletos/desmarcar-pago', (req, res) => {
       return res.status(500).json({ erro: 'Erro ao desmarcar boleto como pago' });
     }
 
-    cache = null;
+    invalidarCache();
     return res.json({ sucesso: true, mensagem: 'Boleto desmarcado como pago com sucesso' });
   } catch (erro) {
     console.error('Erro ao desmarcar boleto como pago:', erro);
@@ -459,7 +425,7 @@ app.post('/api/excel/duplicar', (req, res) => {
       return res.status(400).json({ erro: resultado.erro });
     }
 
-    cache = null;
+    invalidarCache();
     return res.status(201).json(resultado);
   } catch (erro) {
     console.error('Erro ao duplicar periodo de Excel:', erro);
@@ -498,7 +464,7 @@ app.post('/api/excel/novo-periodo', (req, res) => {
       return res.status(400).json({ erro: resultado.erro });
     }
 
-    cache = null;
+    invalidarCache();
     return res.status(201).json({ ...resultado, anoOrigem: origem, anoDestino: destino });
   } catch (erro) {
     console.error('Erro ao criar novo periodo de Excel:', erro);
@@ -525,7 +491,7 @@ app.post('/api/excel/periodo-em-branco', (req, res) => {
       return res.status(400).json({ erro: resultado.erro });
     }
 
-    cache = null;
+    invalidarCache();
     return res.status(201).json(resultado);
   } catch (erro) {
     console.error('Erro ao criar periodo em branco:', erro);
@@ -578,77 +544,12 @@ app.post('/api/pagos/importar', uploadPdf.single('arquivo'), async (req, res) =>
     const empresaForcada =
       typeof req.body?.empresa === 'string' && req.body.empresa.trim() ? normalizarEmpresa(req.body.empresa) : '';
 
-    const { empresaDetectada, registros } = await parsearPdfPagos(req.file.buffer);
-    const empresa = empresaForcada || empresaDetectada || '';
-
-    if (!empresa) {
-      return res
-        .status(400)
-        .json({ erro: 'Nao foi possivel identificar a empresa beneficiaria no PDF. Selecione uma empresa antes de importar.' });
-    }
-
-    if (registros.length === 0) {
-      return res.status(400).json({ erro: 'Nenhum registro de titulo liquidado encontrado no PDF.' });
-    }
-
-    const boletosSistema = obterBoletos().filter(boleto => boleto.empresa === empresa);
-    const agora = new Date().toISOString();
-    const pendencias: ItemConferenciaPagamento[] = [];
-    let aplicados = 0;
-
-    for (const registro of registros) {
-      const numeroNormalizado = normalizarNossoNumero(registro.nossoNumero);
-      const boletoEncontrado = boletosSistema.find(
-        boleto => normalizarNossoNumero(boleto.nossoNumero) === numeroNormalizado
-      );
-
-      if (!boletoEncontrado) {
-        pendencias.push({
-          id: montarIdPendencia(empresa, registro.nossoNumero),
-          empresa,
-          motivo: 'NAO_ENCONTRADO',
-          criadoEm: agora,
-          antes: null,
-          depois: registro,
-        });
-        continue;
-      }
-
-      const valorBate = Math.abs(boletoEncontrado.valor - registro.valorTitulo) < 0.01;
-
-      if (valorBate) {
-        marcarComoPago(boletoEncontrado, registro.dataPagamento, registro.valorDebitoCredito);
-        aplicados += 1;
-        continue;
-      }
-
-      pendencias.push({
-        id: montarIdPendencia(empresa, registro.nossoNumero),
-        empresa,
-        motivo: 'DIVERGENCIA_VALOR',
-        criadoEm: agora,
-        antes: boletoEncontrado,
-        depois: registro,
-      });
-    }
-
-    if (pendencias.length > 0) {
-      salvarPendencias(pendencias);
-    }
-
-    if (aplicados > 0) {
-      cache = null;
-    }
-
-    return res.json({
-      empresa,
-      totalRegistros: registros.length,
-      aplicados,
-      pendentes: pendencias.length,
-      divergencias: pendencias.filter(item => item.motivo === 'DIVERGENCIA_VALOR').length,
-      naoEncontrados: pendencias.filter(item => item.motivo === 'NAO_ENCONTRADO').length,
-    });
+    const resultado = await importarPdfPagos(req.file.buffer, empresaForcada || undefined);
+    return res.json(resultado);
   } catch (erro) {
+    if (erro instanceof ErroImportacao) {
+      return res.status(400).json({ erro: erro.message });
+    }
     console.error('Erro ao importar boletos pagos:', erro);
     return res.status(500).json({ erro: 'Erro ao importar PDF de boletos pagos' });
   }
@@ -701,7 +602,7 @@ app.post('/api/pagos/pendentes/:id/aceitar', (req, res) => {
     }
 
     removerPendencia(pendencia.id);
-    cache = null;
+    invalidarCache();
     return res.json({ sucesso: true });
   } catch (erro) {
     console.error('Erro ao aceitar pendencia de conferencia:', erro);
@@ -723,6 +624,93 @@ app.post('/api/pagos/pendentes/:id/ignorar', (req, res) => {
   }
 });
 
+app.get('/api/monitoramento', (_req, res) => {
+  return res.json({ ...obterStatusMonitoramento(), versaoDados: obterVersaoDados() });
+});
+
+// Consulta leve usada pela interface para saber se precisa recarregar a lista.
+app.get('/api/monitoramento/versao', (_req, res) => {
+  return res.json({ versaoDados: obterVersaoDados() });
+});
+
+app.post('/api/monitoramento/pastas', (req, res) => {
+  const { caminho, empresa, importarExistentes } = req.body || {};
+  if (typeof caminho !== 'string') {
+    return res.status(400).json({ erro: 'Informe o caminho da pasta.' });
+  }
+
+  const resultado = adicionarPasta({
+    caminho,
+    empresa: typeof empresa === 'string' ? empresa : '',
+    importarExistentes: Boolean(importarExistentes),
+  });
+
+  if (!resultado.sucesso) {
+    return res.status(400).json({ erro: resultado.erro });
+  }
+  return res.status(201).json(resultado.pasta);
+});
+
+app.patch('/api/monitoramento/pastas/:id', (req, res) => {
+  const { ativa, empresa } = req.body || {};
+  const ok = atualizarPasta(req.params.id, { ativa, empresa });
+  return ok ? res.json({ sucesso: true }) : res.status(404).json({ erro: 'Pasta nao encontrada' });
+});
+
+app.delete('/api/monitoramento/pastas/:id', (req, res) => {
+  const ok = removerPasta(req.params.id);
+  return ok ? res.json({ sucesso: true }) : res.status(404).json({ erro: 'Pasta nao encontrada' });
+});
+
+// Boletos encontrados nas pastas monitoradas que aguardam confirmacao do usuario.
+app.get('/api/revisao', (_req, res) => {
+  return res.json({
+    itens: listarFilaRevisao(),
+    verificacaoInicialConcluida: obterVerificacaoInicialConcluida(),
+    verificando: obterStatusMonitoramento().verificando,
+  });
+});
+
+app.post('/api/revisao/aceitar', (req, res) => {
+  const ids = req.body?.ids;
+  if (ids !== undefined && !Array.isArray(ids)) {
+    return res.status(400).json({ erro: 'Lista de itens invalida' });
+  }
+  // Sem "ids" aceita todos.
+  return res.json(aceitarItens(ids));
+});
+
+app.post('/api/revisao/descartar', (req, res) => {
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids)) {
+    return res.status(400).json({ erro: 'Lista de itens invalida' });
+  }
+  return res.json(descartarItens(ids));
+});
+
+// Procura no computador pastas com remessas/PDFs do banco (roda em segundo plano).
+app.post('/api/monitoramento/localizar', (_req, res) => {
+  return res.status(202).json(iniciarBusca());
+});
+
+app.get('/api/monitoramento/localizar', (_req, res) => {
+  return res.json(obterEstadoBusca());
+});
+
+app.put('/api/monitoramento/intervalo', (req, res) => {
+  const segundos = Number(req.body?.segundos);
+  if (!Number.isFinite(segundos) || segundos <= 0) {
+    return res.status(400).json({ erro: 'Intervalo invalido' });
+  }
+  definirIntervalo(segundos);
+  return res.json({ sucesso: true });
+});
+
+app.post('/api/monitoramento/verificar', async (_req, res) => {
+  await verificarAgora();
+  return res.json({ ...obterStatusMonitoramento(), versaoDados: obterVersaoDados() });
+});
+
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
@@ -730,4 +718,5 @@ app.get('/health', (_req, res) => {
 app.listen(PORT, HOST, () => {
   console.log(`Servidor rodando em http://${HOST}:${PORT}`);
   console.log(`API disponivel em http://${HOST}:${PORT}/api/boletos`);
+  iniciarMonitoramento();
 });

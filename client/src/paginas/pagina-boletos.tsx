@@ -6,6 +6,8 @@ import PainelFiltros from '../componentes/boletos/painel-filtros';
 import TabelaBoletos from '../componentes/boletos/tabela-boletos';
 import BotaoAlternarTema from '../componentes/compartilhado/botao-alternar-tema';
 import BotaoVerificarAtualizacoes from '../componentes/compartilhado/botao-verificar-atualizacoes';
+import PainelMonitoramento from '../componentes/compartilhado/painel-monitoramento';
+import ModalBoletosNovos from '../componentes/boletos/modal-boletos-novos';
 import { montarUrlApi } from '../servicos/api';
 import { parsearArquivoRemessa } from '../servicos/parser-remessa';
 import { EmpresaSistema, ModoResumoBusca, RespostaBoletos, RespostaImportacaoPagos } from '../tipos/boletos';
@@ -744,8 +746,12 @@ export default function PaginaBoletos() {
               </button>
             </div>
           </div>
+
+          <PainelMonitoramento empresas={empresas} />
         </div>
       </aside>
+
+      <ModalBoletosNovos empresas={empresas} />
 
       {(importandoRemessa || importandoPagos) && !overlayImportacaoFechado && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">

@@ -3,7 +3,7 @@ const path = require('path');
 const http = require('http');
 const net = require('net');
 const { spawn } = require('child_process');
-const { app, BrowserWindow, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, Notification, Tray, nativeImage } = require('electron');
 const { autoUpdater } = require('electron-updater');
 
 const emDesenvolvimento = Boolean(process.env.ELECTRON_START_URL);
@@ -16,6 +16,14 @@ let janelaPrincipal = null;
 let processoServidor = null;
 let portaServidor = PORTA_INICIAL;
 let encerrandoAplicacao = false;
+let bandeja = null;
+// true quando o usuario escolheu "Sair" (na bandeja) ou o instalador pediu para fechar.
+let saindoDeVerdade = false;
+
+const ARG_INICIADO_COM_WINDOWS = '--iniciado-com-windows';
+const iniciadoComWindows = process.argv.includes(ARG_INICIADO_COM_WINDOWS);
+const INTERVALO_NOTIFICACOES_MS = 20000;
+const INTERVALO_BUSCA_ATUALIZACAO_MS = 6 * 60 * 60 * 1000;
 
 function logElectron(mensagem, extra) {
   if (extra !== undefined) {
@@ -237,8 +245,10 @@ function encerrarServidor() {
   processoServidor.kill();
 }
 
-function criarJanela() {
+function criarJanela({ mostrar = true } = {}) {
   janelaPrincipal = new BrowserWindow({
+    show: mostrar,
+    icon: path.join(__dirname, 'icone.png'),
     width: 1600,
     height: 1000,
     minWidth: 1200,
@@ -261,12 +271,28 @@ function criarJanela() {
     janelaPrincipal.webContents.openDevTools();
   }
 
+  // Fechar a janela so esconde: o app continua na bandeja monitorando as pastas.
+  janelaPrincipal.on('close', evento => {
+    if (saindoDeVerdade) return;
+    evento.preventDefault();
+    janelaPrincipal.hide();
+    avisarPrimeiraVezNaBandeja();
+  });
+
   janelaPrincipal.on('closed', () => {
     janelaPrincipal = null;
   });
 
   janelaPrincipal.setMenuBarVisibility(false);
 }
+
+// Evita duas copias rodando (ex.: abriu pelo atalho com o app ja na bandeja):
+// a segunda so traz a janela da primeira para frente.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+  process.exit(0);
+}
+app.on('second-instance', () => mostrarJanela());
 
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = false;
@@ -327,21 +353,194 @@ ipcMain.handle('atualizacao:verificar', async () => {
 });
 
 ipcMain.handle('atualizacao:instalar', () => {
+  saindoDeVerdade = true;
   autoUpdater.quitAndInstall();
 });
 
 ipcMain.handle('atualizacao:versao-atual', () => app.getVersion());
 
+// ---------------------------------------------------------------------------
+// Bandeja do sistema, inicializacao com o Windows e avisos de importacao
+// ---------------------------------------------------------------------------
+
+function mostrarJanela() {
+  if (!janelaPrincipal) {
+    criarJanela();
+    return;
+  }
+  if (janelaPrincipal.isMinimized()) janelaPrincipal.restore();
+  janelaPrincipal.show();
+  janelaPrincipal.focus();
+}
+
+function sairDoAplicativo() {
+  saindoDeVerdade = true;
+  app.quit();
+}
+
+let avisoBandejaMostrado = false;
+function avisarPrimeiraVezNaBandeja() {
+  if (avisoBandejaMostrado || !Notification.isSupported()) return;
+  avisoBandejaMostrado = true;
+  new Notification({
+    title: 'Gestao de Boletos continua aberto',
+    body: 'O sistema segue monitorando as pastas na bandeja. Para fechar de vez, clique com o botao direito no icone e escolha Sair.',
+  }).show();
+}
+
+// No modo portable o processo roda de uma pasta temporaria; o caminho que
+// deve ir para a inicializacao do Windows e o do .exe original.
+function caminhoExecutavelParaInicializacao() {
+  return process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+}
+
+function inicializacaoComWindowsDisponivel() {
+  return app.isPackaged && process.platform === 'win32';
+}
+
+function obterInicializacaoComWindows() {
+  if (!inicializacaoComWindowsDisponivel()) {
+    return { disponivel: false, ativo: false };
+  }
+  const config = app.getLoginItemSettings({
+    path: caminhoExecutavelParaInicializacao(),
+    args: [ARG_INICIADO_COM_WINDOWS],
+  });
+  return { disponivel: true, ativo: Boolean(config.openAtLogin) };
+}
+
+function definirInicializacaoComWindows(ativo) {
+  if (!inicializacaoComWindowsDisponivel()) {
+    return obterInicializacaoComWindows();
+  }
+  app.setLoginItemSettings({
+    openAtLogin: Boolean(ativo),
+    path: caminhoExecutavelParaInicializacao(),
+    args: [ARG_INICIADO_COM_WINDOWS],
+  });
+  atualizarMenuBandeja();
+  return obterInicializacaoComWindows();
+}
+
+function atualizarMenuBandeja() {
+  if (!bandeja) return;
+  const inicializacao = obterInicializacaoComWindows();
+  bandeja.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Abrir Gestao de Boletos', click: mostrarJanela },
+      {
+        label: 'Verificar pastas agora',
+        click: () => {
+          requisicaoBackend('POST', '/api/monitoramento/verificar')
+            .then(verificarNovasImportacoes)
+            .catch(erro => logErroElectron('Erro ao verificar pastas:', erro));
+        },
+      },
+      { type: 'separator' },
+      {
+        label: 'Iniciar com o Windows',
+        type: 'checkbox',
+        checked: inicializacao.ativo,
+        enabled: inicializacao.disponivel,
+        click: item => definirInicializacaoComWindows(item.checked),
+      },
+      { type: 'separator' },
+      { label: 'Sair', click: sairDoAplicativo },
+    ])
+  );
+}
+
+function criarBandeja() {
+  const icone = nativeImage.createFromPath(path.join(__dirname, 'icone.png')).resize({ width: 16, height: 16 });
+  bandeja = new Tray(icone);
+  bandeja.setToolTip('Gestao de Boletos - monitorando pastas');
+  bandeja.on('click', mostrarJanela);
+  atualizarMenuBandeja();
+}
+
+function requisicaoBackend(metodo, caminho) {
+  return new Promise((resolve, reject) => {
+    const requisicao = http.request(
+      { hostname: HOST_SERVIDOR, port: portaServidor, path: caminho, method: metodo, timeout: 120000 },
+      resposta => {
+        let corpo = '';
+        resposta.setEncoding('utf8');
+        resposta.on('data', parte => {
+          corpo += parte;
+        });
+        resposta.on('end', () => {
+          try {
+            resolve(JSON.parse(corpo || '{}'));
+          } catch (erro) {
+            reject(erro);
+          }
+        });
+      }
+    );
+    requisicao.on('timeout', () => requisicao.destroy(new Error('Timeout')));
+    requisicao.on('error', reject);
+    requisicao.end();
+  });
+}
+
+// Le o historico do monitoramento e mostra um aviso do Windows para cada
+// arquivo importado desde a ultima consulta (funciona com a janela fechada).
+const eventosJaNotificados = new Set();
+async function verificarNovasImportacoes() {
+  try {
+    const status = await requisicaoBackend('GET', '/api/monitoramento');
+    const historico = Array.isArray(status.historico) ? status.historico : [];
+    const novos = historico.filter(evento => !eventosJaNotificados.has(evento.id)).reverse();
+    novos.forEach(evento => eventosJaNotificados.add(evento.id));
+
+    if (!Notification.isSupported()) return;
+    // Mostra no maximo 3 avisos por vez para nao inundar a tela.
+    for (const evento of novos.slice(-3)) {
+      const aviso = new Notification({
+        title: evento.sucesso ? `Arquivo lido: ${evento.arquivo}` : `Falha ao ler: ${evento.arquivo}`,
+        body: evento.mensagem,
+      });
+      aviso.on('click', mostrarJanela);
+      aviso.show();
+    }
+  } catch (erro) {
+    logErroElectron('Erro ao consultar monitoramento:', erro);
+  }
+}
+
+ipcMain.handle('sistema:escolher-pasta', async () => {
+  const resultado = await dialog.showOpenDialog(janelaPrincipal, {
+    title: 'Escolha a pasta para monitorar',
+    properties: ['openDirectory'],
+  });
+  return resultado.canceled ? null : resultado.filePaths[0] || null;
+});
+
+ipcMain.handle('sistema:obter-inicializacao', () => obterInicializacaoComWindows());
+ipcMain.handle('sistema:definir-inicializacao', (_evento, ativo) => definirInicializacaoComWindows(ativo));
+
 app.on('ready', async () => {
   try {
     logElectron('Iniciando aplicacao...');
     await iniciarServidor();
+    criarBandeja();
+    // Abre a janela tambem quando sobe junto com o Windows: a primeira
+    // varredura das pastas roda agora e o modal de boas-vindas mostra os
+    // boletos novos para revisao. Fechar a janela deixa o app na bandeja.
     criarJanela();
+    if (iniciadoComWindows) logElectron('Iniciado junto com o Windows.');
+
+    setInterval(verificarNovasImportacoes, INTERVALO_NOTIFICACOES_MS);
+    verificarNovasImportacoes();
 
     if (app.isPackaged) {
-      autoUpdater.checkForUpdates().catch(erro => {
-        logErroElectron('Erro ao verificar atualizacoes no inicio:', erro);
-      });
+      const buscarAtualizacao = () =>
+        autoUpdater.checkForUpdates().catch(erro => {
+          logErroElectron('Erro ao verificar atualizacoes:', erro);
+        });
+      buscarAtualizacao();
+      // O app pode ficar dias aberto na bandeja; continua procurando versoes novas.
+      setInterval(buscarAtualizacao, INTERVALO_BUSCA_ATUALIZACAO_MS);
     }
   } catch (erro) {
     logErroElectron('Falha ao inicializar aplicacao:', erro);
@@ -351,19 +550,17 @@ app.on('ready', async () => {
 });
 
 app.on('window-all-closed', () => {
-  encerrarServidor();
-  if (process.platform !== 'darwin') {
+  // A janela so e destruida ao sair de verdade; enquanto isso, o app segue na bandeja.
+  if (saindoDeVerdade) {
+    encerrarServidor();
     app.quit();
   }
 });
 
-app.on('activate', () => {
-  if (janelaPrincipal === null) {
-    criarJanela();
-  }
-});
+app.on('activate', mostrarJanela);
 
 app.on('before-quit', () => {
+  saindoDeVerdade = true;
   encerrarServidor();
 });
 

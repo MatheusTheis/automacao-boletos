@@ -3,6 +3,7 @@ import PaginaBoletos from './paginas/pagina-boletos';
 import PaginaCadastro from './paginas/pagina-cadastro';
 import PaginaBoasVindas, { CHAVE_ONBOARDING } from './paginas/pagina-boas-vindas';
 import PaginaConferenciaPagamentos from './paginas/pagina-conferencia-pagamentos';
+import { useRecarregarAoMudarDados } from './ganchos/use-recarregar-ao-mudar-dados';
 
 function RotaInicial() {
   const onboardingConcluido = window.localStorage.getItem(CHAVE_ONBOARDING) === 'true';
@@ -25,6 +26,7 @@ function RotaBoasVindas() {
 }
 
 function App() {
+  useRecarregarAoMudarDados();
   const Router = window.location.protocol === 'file:' ? HashRouter : BrowserRouter;
 
   return (
