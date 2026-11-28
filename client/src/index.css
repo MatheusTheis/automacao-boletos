@@ -9,7 +9,7 @@ body {
     'Droid Sans', 'Helvetica Neue', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: linear-gradient(135deg, #f1f5f9 0%, #eff6ff 50%, #ecfdf5 100%);
+  background: #faf7f7;
   color: #111827;
   transition: background-color 0.3s ease, color 0.3s ease;
 }
@@ -20,7 +20,7 @@ body {
 }
 
 html.dark body {
-  background: linear-gradient(135deg, #020617 0%, #0f172a 50%, #020617 100%);
+  background: #0f0c0c;
   color: #e2e8f0;
 }
 

@@ -218,7 +218,7 @@ export default function PainelMonitoramento({ empresas }: { empresas: EmpresaSis
           type="button"
           onClick={localizarPastas}
           disabled={busca?.emAndamento}
-          className="w-full rounded-md border border-blue-600 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-60 dark:border-blue-400 dark:text-blue-300 dark:hover:bg-slate-800"
+          className="w-full rounded-md border border-marca-600 px-3 py-2 text-sm font-semibold text-marca-700 hover:bg-marca-50 disabled:opacity-60 dark:border-marca-400 dark:text-marca-300 dark:hover:bg-slate-800"
         >
           {busca?.emAndamento ? 'Procurando...' : 'Localizar pastas automaticamente'}
         </button>
@@ -256,7 +256,7 @@ export default function PainelMonitoramento({ empresas }: { empresas: EmpresaSis
                       <button
                         type="button"
                         onClick={() => setCaminhoNovo(item.caminho)}
-                        className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                        className="font-semibold text-marca-600 hover:underline dark:text-marca-400"
                       >
                         Usar esta pasta
                       </button>
@@ -302,7 +302,7 @@ export default function PainelMonitoramento({ empresas }: { empresas: EmpresaSis
           type="button"
           onClick={adicionar}
           disabled={salvando || !caminhoNovo.trim()}
-          className="w-full rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          className="w-full rounded-md bg-marca-600 px-3 py-2 text-sm font-semibold text-white hover:bg-marca-700 disabled:opacity-50"
         >
           {salvando ? 'Adicionando...' : 'Monitorar pasta'}
         </button>
@@ -314,7 +314,7 @@ export default function PainelMonitoramento({ empresas }: { empresas: EmpresaSis
           type="button"
           onClick={verificarAgora}
           disabled={verificando || !status?.pastas.length}
-          className="font-semibold text-blue-600 hover:underline disabled:opacity-50 dark:text-blue-400"
+          className="font-semibold text-marca-600 hover:underline disabled:opacity-50 dark:text-marca-400"
         >
           {verificando ? 'Verificando...' : 'Verificar agora'}
         </button>

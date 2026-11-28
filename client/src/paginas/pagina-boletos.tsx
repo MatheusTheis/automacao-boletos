@@ -6,6 +6,10 @@ import PainelFiltros from '../componentes/boletos/painel-filtros';
 import TabelaBoletos from '../componentes/boletos/tabela-boletos';
 import BotaoAlternarTema from '../componentes/compartilhado/botao-alternar-tema';
 import BotaoVerificarAtualizacoes from '../componentes/compartilhado/botao-verificar-atualizacoes';
+import CabecalhoMarca, {
+  classeBotaoCabecalhoContorno,
+  classeBotaoCabecalhoPrincipal,
+} from '../componentes/compartilhado/cabecalho-marca';
 import PainelMonitoramento from '../componentes/compartilhado/painel-monitoramento';
 import ModalBoletosNovos from '../componentes/boletos/modal-boletos-novos';
 import { montarUrlApi } from '../servicos/api';
@@ -590,11 +594,11 @@ export default function PaginaBoletos() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-blue-50 to-emerald-50 transition-colors duration-300 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
+    <div className="min-h-screen bg-papel transition-colors duration-300 dark:bg-[#0f0c0c]">
       <button
         type="button"
         onClick={() => setSidebarAberta(valor => !valor)}
-        className="fixed left-4 top-24 z-40 inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-3 py-2 text-slate-700 shadow-md transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        className="fixed left-4 top-32 z-40 inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-3 py-2 text-slate-700 shadow-md transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
         title="Gerenciar planilhas"
       >
         <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -638,7 +642,7 @@ export default function PaginaBoletos() {
             <button
               type="button"
               onClick={() => setModalEmpresaAberto(true)}
-              className="mt-3 w-full rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              className="mt-3 w-full rounded-md bg-marca-600 px-3 py-2 text-sm font-semibold text-white hover:bg-marca-700"
             >
               Adicionar empresa
             </button>
@@ -703,7 +707,7 @@ export default function PaginaBoletos() {
                   onClick={() => setModoDownloadExcel('ano')}
                   className={`rounded-md px-3 py-2 text-sm font-medium ${
                     modoDownloadExcel === 'ano'
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-marca-600 text-white'
                       : 'border border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200'
                   }`}
                 >
@@ -714,7 +718,7 @@ export default function PaginaBoletos() {
                   onClick={() => setModoDownloadExcel('todos')}
                   className={`rounded-md px-3 py-2 text-sm font-medium ${
                     modoDownloadExcel === 'todos'
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-marca-600 text-white'
                       : 'border border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200'
                   }`}
                 >
@@ -740,7 +744,7 @@ export default function PaginaBoletos() {
                 type="button"
                 onClick={baixarExcel}
                 disabled={baixandoExcel}
-                className="w-full rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                className="w-full rounded-md bg-marca-700 px-3 py-2 text-sm font-semibold text-white hover:bg-marca-800 disabled:opacity-50"
               >
                 {baixandoExcel ? 'Baixando...' : 'Baixar Excel'}
               </button>
@@ -773,7 +777,7 @@ export default function PaginaBoletos() {
             </div>
 
             <div className="flex flex-col items-center gap-4 py-4">
-              <svg className="h-10 w-10 animate-spin text-blue-600" fill="none" viewBox="0 0 24 24">
+              <svg className="h-10 w-10 animate-spin text-marca-600" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
               </svg>
@@ -789,7 +793,7 @@ export default function PaginaBoletos() {
               {progressoImportacao && progressoImportacao.total > 0 && (
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                   <div
-                    className="h-full rounded-full bg-blue-600 transition-all"
+                    className="h-full rounded-full bg-marca-600 transition-all"
                     style={{ width: `${Math.round((progressoImportacao.atual / progressoImportacao.total) * 100)}%` }}
                   />
                 </div>
@@ -826,7 +830,7 @@ export default function PaginaBoletos() {
                   value={nomeNovaEmpresa}
                   onChange={evento => setNomeNovaEmpresa(evento.target.value)}
                   placeholder="Ex.: Empresa Exemplo"
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-marca-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 />
               </div>
 
@@ -857,7 +861,7 @@ export default function PaginaBoletos() {
                     value={novaTabela}
                     onChange={evento => setNovaTabela(evento.target.value)}
                     placeholder="Nome da tabela (ex.: RECEBIMENTOS)"
-                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-marca-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   />
                   <button
                     type="button"
@@ -897,7 +901,7 @@ export default function PaginaBoletos() {
                 type="button"
                 onClick={cadastrarNovaEmpresa}
                 disabled={cadastrandoEmpresa}
-                className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                className="rounded-md bg-marca-600 px-4 py-2 text-sm font-semibold text-white hover:bg-marca-700 disabled:opacity-50"
               >
                 {cadastrandoEmpresa ? 'Salvando...' : 'Salvar empresa'}
               </button>
@@ -906,41 +910,38 @@ export default function PaginaBoletos() {
         </div>
       )}
 
+      <CabecalhoMarca
+        titulo="Gestão de Boletos"
+        subtitulo="Visualize e gerencie todos os boletos cadastrados por empresa."
+        acoes={
+          <>
+          <BotaoVerificarAtualizacoes variante="faixa" />
+          <BotaoAlternarTema variante="faixa" />
+          <button
+            onClick={() => navigate('/conferencia-pagamentos')}
+            className={classeBotaoCabecalhoContorno}
+            title="Boletos pendentes de conferencia (divergencia ou nao encontrados)"
+          >
+            <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Conferência de Pagamentos
+          </button>
+          <button
+            onClick={() => navigate('/cadastro', { state: { empresaSelecionada } })}
+            className={classeBotaoCabecalhoPrincipal}
+          >
+            <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            Registrar Boleto
+          </button>
+          </>
+        }
+      />
+
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-slate-100">Gestao de Boletos</h1>
-              <p className="mt-2 text-sm text-gray-600 dark:text-slate-400">
-                Visualize e gerencie todos os boletos cadastrados por empresa.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <BotaoVerificarAtualizacoes />
-              <BotaoAlternarTema />
-              <button
-                onClick={() => navigate('/conferencia-pagamentos')}
-                className="inline-flex items-center rounded-md border border-amber-400 bg-white px-4 py-2 text-sm font-medium text-amber-700 shadow-sm hover:bg-amber-50 dark:border-amber-600 dark:bg-slate-900 dark:text-amber-300 dark:hover:bg-slate-800"
-                title="Boletos pendentes de conferencia (divergencia ou nao encontrados)"
-              >
-                <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                Conferência de Pagamentos
-              </button>
-              <button
-                onClick={() => navigate('/cadastro', { state: { empresaSelecionada } })}
-                className="inline-flex items-center rounded-md bg-gradient-to-r from-green-600 to-emerald-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-green-700 hover:to-emerald-600"
-              >
-                <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                </svg>
-                Registrar Boleto
-              </button>
-            </div>
-          </div>
-
           {carregandoEmpresas ? (
             <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
               Carregando empresas...
@@ -958,7 +959,7 @@ export default function PaginaBoletos() {
                     onClick={() => aoSelecionarEmpresa(empresa.id)}
                     className={`whitespace-nowrap border-b-2 px-1 py-4 text-sm font-medium ${
                       empresaSelecionada === empresa.id
-                        ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                        ? 'border-marca-500 text-marca-600 dark:text-marca-400'
                         : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
                     }`}
                   >
@@ -978,7 +979,7 @@ export default function PaginaBoletos() {
                 id="filtro-ano"
                 value={anoSelecionado}
                 onChange={evento => aoSelecionarAno(evento.target.value)}
-                className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-marca-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               >
                 <option value="">Todos</option>
                 {(dadosPeriodosEmpresa?.periodos || []).map(periodo => (
@@ -1039,7 +1040,7 @@ export default function PaginaBoletos() {
             <button
               onClick={() => inputArquivoRemessaRef.current?.click()}
               disabled={importandoRemessa}
-              className="inline-flex items-center rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-blue-700 hover:to-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center rounded-md bg-marca-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-marca-700 disabled:cursor-not-allowed disabled:opacity-50"
               title={`Importar um ou mais arquivos de remessa para ${nomeEmpresaAtual}`}
             >
               <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1051,7 +1052,7 @@ export default function PaginaBoletos() {
             <button
               onClick={() => inputPastaRemessaRef.current?.click()}
               disabled={importandoRemessa}
-              className="inline-flex items-center rounded-md border border-blue-600 bg-white px-4 py-2 text-sm font-medium text-blue-700 shadow-sm hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-slate-800"
+              className="inline-flex items-center rounded-md border border-marca-600 bg-white px-4 py-2 text-sm font-medium text-marca-700 shadow-sm hover:bg-marca-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-marca-500 dark:bg-slate-900 dark:text-marca-300 dark:hover:bg-slate-800"
               title={`Importar todos os arquivos de remessa de uma pasta para ${nomeEmpresaAtual}`}
             >
               <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1071,7 +1072,7 @@ export default function PaginaBoletos() {
             <button
               onClick={() => inputPdfPagosRef.current?.click()}
               disabled={importandoPagos}
-              className="inline-flex items-center rounded-md bg-gradient-to-r from-emerald-600 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center rounded-md border border-marca-200 bg-white text-marca-700 hover:bg-marca-50 dark:border-marca-800 dark:bg-slate-900 dark:text-marca-300 dark:hover:bg-slate-800 px-4 py-2 text-sm font-medium shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50"
               title="Importar PDF de titulos liquidados (boletos pagos) do banco"
             >
               <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1083,7 +1084,7 @@ export default function PaginaBoletos() {
             <button
               onClick={exportarPdfAtrasos}
               disabled={baixandoPdf}
-              className="inline-flex items-center rounded-md bg-gradient-to-r from-red-600 to-rose-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-red-700 hover:to-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center rounded-md bg-atraso-700 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-atraso-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {baixandoPdf ? 'Gerando...' : 'Exportar PDF (Atrasos)'}
             </button>
@@ -1098,7 +1099,7 @@ export default function PaginaBoletos() {
 
         {empresaSelecionada && !data && isLoading && (
           <div className="flex items-center justify-center py-12">
-            <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-blue-600 dark:border-blue-400"></div>
+            <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-marca-600 dark:border-marca-400"></div>
           </div>
         )}
 

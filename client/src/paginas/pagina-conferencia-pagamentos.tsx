@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import CabecalhoMarca, { classeBotaoCabecalhoContorno } from '../componentes/compartilhado/cabecalho-marca';
 import BotaoAlternarTema from '../componentes/compartilhado/botao-alternar-tema';
 import { montarUrlApi } from '../servicos/api';
 import { EmpresaSistema, ItemConferenciaPagamento } from '../tipos/boletos';
@@ -97,37 +98,30 @@ export default function PaginaConferenciaPagamentos() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 transition-colors duration-300 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-slate-100">Conferência de Pagamentos</h1>
-            <p className="mt-2 text-sm text-gray-600 dark:text-slate-400">
-              Boletos do PDF de liquidação que vieram com valor diferente do sistema ou que não foram encontrados.
-              Nada aqui é aplicado automaticamente até você decidir.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <BotaoAlternarTema />
-            <button
-              onClick={() => navigate('/')}
-              className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
+    <div className="min-h-screen bg-papel transition-colors duration-300 dark:bg-[#0f0c0c]">
+      <CabecalhoMarca
+        titulo="Conferência de Pagamentos"
+        subtitulo="Boletos do PDF de liquidação com valor diferente do sistema ou não encontrados. Nada é aplicado até você decidir."
+        acoes={
+          <>
+            <BotaoAlternarTema variante="faixa" />
+            <button onClick={() => navigate('/')} className={classeBotaoCabecalhoContorno}>
               <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
               Voltar
             </button>
-          </div>
-        </div>
+          </>
+        }
+      />
 
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-6 flex items-center gap-3">
           <label className="text-sm font-medium text-gray-700 dark:text-slate-300">Empresa</label>
           <select
             value={empresaFiltro}
             onChange={evento => setEmpresaFiltro(evento.target.value)}
-            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-marca-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           >
             <option value="">Todas as empresas</option>
             {empresas.map(empresa => (
@@ -205,8 +199,8 @@ export default function PaginaConferenciaPagamentos() {
                     )}
                   </div>
 
-                  <div className="rounded-md border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-900/50 dark:bg-blue-950/20">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-blue-500 dark:text-blue-300">
+                  <div className="rounded-md border border-marca-200 bg-marca-50/60 p-3 dark:border-marca-900/50 dark:bg-marca-950/20">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-marca-500 dark:text-marca-300">
                       Depois (PDF do banco)
                     </p>
                     <dl className="space-y-1 text-sm text-slate-700 dark:text-slate-200">
@@ -243,7 +237,7 @@ export default function PaginaConferenciaPagamentos() {
                   <button
                     onClick={() => aplicarPendencia(item)}
                     disabled={processandoId === item.id}
-                    className="inline-flex items-center rounded-md bg-gradient-to-r from-emerald-600 to-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:from-emerald-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center rounded-md bg-marca-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-marca-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {processandoId === item.id
                       ? 'Aplicando...'

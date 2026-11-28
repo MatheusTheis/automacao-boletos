@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import logoCemaviBranco from '../assets/logo-cemavi-branco.png';
 import BotaoAlternarTema from '../componentes/compartilhado/botao-alternar-tema';
 import { montarUrlApi } from '../servicos/api';
 
@@ -81,17 +82,20 @@ export default function PaginaBoasVindas() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-emerald-50 px-4 py-8 transition-colors dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
+    <div className="min-h-screen bg-papel px-4 py-8 transition-colors dark:bg-[#0f0c0c]">
       <div className="mx-auto flex max-w-5xl justify-end">
         <BotaoAlternarTema />
       </div>
 
-      <main className="mx-auto mt-6 max-w-5xl rounded-2xl border border-slate-200 bg-white/90 p-8 shadow-xl backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/85">
-        <span className="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
-          Bem-vindo
-        </span>
+      <main className="mx-auto mt-6 max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-5 bg-marca-600 px-8 py-6 text-white">
+          <img src={logoCemaviBranco} alt="Cemavi" className="h-12 w-auto select-none" draggable={false} />
+          <span className="h-10 w-px bg-white/35" aria-hidden="true" />
+          <span className="text-sm font-semibold uppercase tracking-wider text-white/90">Bem-vindo</span>
+        </div>
 
-        <h1 className="mt-4 text-3xl font-bold text-slate-900 dark:text-slate-100">Gestao de Boletos</h1>
+        <div className="p-8">
+        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">Gestão de Boletos</h1>
         <p className="mt-3 max-w-3xl text-base text-slate-600 dark:text-slate-300">
           Esta configuracao inicial ajuda a preparar o ambiente antes do primeiro uso do sistema.
         </p>
@@ -151,7 +155,7 @@ export default function PaginaBoasVindas() {
                   value={nomeEmpresaInicial}
                   onChange={evento => setNomeEmpresaInicial(evento.target.value)}
                   placeholder="Ex.: Empresa Exemplo"
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-marca-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -160,7 +164,7 @@ export default function PaginaBoasVindas() {
                   type="number"
                   value={anoInicial}
                   onChange={evento => setAnoInicial(evento.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-marca-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -178,13 +182,14 @@ export default function PaginaBoasVindas() {
             type="button"
             onClick={aoContinuar}
             disabled={processando}
-            className="inline-flex items-center rounded-md bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+            className="inline-flex items-center rounded-md bg-marca-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-marca-700 disabled:opacity-50"
           >
             {processando ? 'Preparando...' : 'Continuar'}
           </button>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Esta introducao aparece apenas na primeira abertura apos a instalacao.
           </p>
+        </div>
         </div>
       </main>
     </div>

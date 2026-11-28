@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import CabecalhoMarca, { classeBotaoCabecalhoContorno } from '../componentes/compartilhado/cabecalho-marca';
 import BotaoAlternarTema from '../componentes/compartilhado/botao-alternar-tema';
 import PainelEstatisticasCadastro from '../componentes/cadastro/painel-estatisticas-cadastro';
 import { useEstatisticasEmpresa } from '../ganchos/use-estatisticas-empresa';
@@ -361,34 +362,27 @@ export default function PaginaCadastro() {
     }
   };
 
-  const classesInput = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500';
+  const classesInput = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-marca-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500';
   const placeholderNossoNumero = configuracaoMascara.prefixoNossoNumero
     ? `${configuracaoMascara.prefixoNossoNumero}${'_'.repeat(Math.max(configuracaoMascara.tamanhoCorpoNossoNumero - 2, 0))}-__`
     : 'Digite o nosso número';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-emerald-50 transition-colors duration-300 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-8">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-slate-100">Registrar Boleto</h1>
-              <p className="mt-2 text-sm text-gray-600 dark:text-slate-400">
-                Selecione a empresa e preencha os dados para criar um novo boleto.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <BotaoAlternarTema />
-              <button
-                onClick={aoVoltar}
-                className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                Voltar
-              </button>
-            </div>
-          </div>
-        </div>
+    <div className="min-h-screen bg-papel transition-colors duration-300 dark:bg-[#0f0c0c]">
+      <CabecalhoMarca
+        titulo="Registrar Boleto"
+        subtitulo="Selecione a empresa e preencha os dados para criar um novo boleto."
+        acoes={
+          <>
+            <BotaoAlternarTema variante="faixa" />
+            <button onClick={aoVoltar} className={classeBotaoCabecalhoContorno}>
+              Voltar
+            </button>
+          </>
+        }
+      />
 
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <div className="rounded-lg bg-white px-6 py-8 shadow dark:bg-slate-900 dark:shadow-black/20">
@@ -401,7 +395,7 @@ export default function PaginaCadastro() {
                     id="filtro-ano-cadastro"
                     value={anoSelecionado}
                     onChange={evento => setAnoSelecionado(evento.target.value)}
-                    className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-marca-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   >
                     <option value="">Todos</option>
                     {(dadosPeriodosEmpresa?.periodos || []).map(periodo => (
@@ -419,7 +413,7 @@ export default function PaginaCadastro() {
                   <select
                     value={empresaSelecionada}
                     onChange={evento => atualizarCampo('empresa', evento.target.value)}
-                    className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-marca-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   >
                     {empresas.map(empresa => (
                       <option key={empresa.id} value={empresa.id}>
@@ -523,7 +517,7 @@ export default function PaginaCadastro() {
                 <button
                   type="submit"
                   disabled={carregando}
-                  className="inline-flex w-full items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center rounded-md bg-marca-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-marca-700 disabled:opacity-50"
                 >
                   {carregando ? 'Registrando...' : 'Registrar Boleto'}
                 </button>

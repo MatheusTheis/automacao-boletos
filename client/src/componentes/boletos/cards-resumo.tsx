@@ -65,7 +65,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.linhas,
       valor: formatarMoeda(valores.total),
       valorOculto: mascararMoeda(),
-      cor: 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white',
+      cor: 'bg-gradient-to-br from-marca-600 to-marca-800 text-white',
       icone: <IconeTotal />,
     },
     {
@@ -89,7 +89,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.atrasados,
       valor: formatarMoeda(valores.atrasado),
       valorOculto: mascararMoeda(),
-      cor: 'bg-gradient-to-br from-rose-500 to-red-600 text-white',
+      cor: 'bg-gradient-to-br from-atraso-600 to-atraso-800 text-white',
       icone: <IconeAlerta />,
     },
     {

@@ -62,7 +62,7 @@ export default function TabelaBoletos({
 
   const obterClasseLinha = (status: string) => {
     if (status === 'atrasado') {
-      return 'bg-red-100/90 hover:bg-red-100 dark:bg-red-950/55 dark:hover:bg-red-950/70';
+      return 'bg-atraso-50 hover:bg-atraso-100 dark:bg-atraso-950/55 dark:hover:bg-atraso-950/70';
     }
 
     if (status === 'vence_hoje') {
@@ -73,7 +73,7 @@ export default function TabelaBoletos({
       return 'bg-emerald-100/90 hover:bg-emerald-100 dark:bg-emerald-950/55 dark:hover:bg-emerald-950/70';
     }
 
-    return 'bg-blue-100/80 hover:bg-blue-100 dark:bg-blue-950/45 dark:hover:bg-blue-950/60';
+    return 'bg-white hover:bg-slate-50 dark:bg-slate-900/60 dark:hover:bg-slate-800/70';
   };
 
   const renderizarStatus = (boleto: Boleto) => {
@@ -81,11 +81,11 @@ export default function TabelaBoletos({
       pago:
         'border border-emerald-300 bg-emerald-200 text-emerald-900 shadow-sm dark:border-emerald-700 dark:bg-emerald-900/70 dark:text-emerald-100',
       atrasado:
-        'cursor-pointer border border-red-300 bg-red-200 text-red-900 shadow-sm hover:bg-red-300 dark:border-red-700 dark:bg-red-900/70 dark:text-red-100 dark:hover:bg-red-900',
+        'cursor-pointer border border-atraso-300 bg-atraso-100 text-atraso-800 shadow-sm hover:bg-atraso-200 dark:border-atraso-700 dark:bg-atraso-900/70 dark:text-atraso-100 dark:hover:bg-atraso-900',
       vence_hoje:
         'border border-amber-300 bg-amber-200 text-amber-900 shadow-sm dark:border-amber-700 dark:bg-amber-900/70 dark:text-amber-100',
       em_aberto:
-        'cursor-pointer border border-blue-300 bg-blue-200 text-blue-900 shadow-sm hover:bg-blue-300 dark:border-blue-700 dark:bg-blue-900/70 dark:text-blue-100 dark:hover:bg-blue-900',
+        'cursor-pointer border border-slate-300 bg-slate-100 text-slate-800 shadow-sm hover:bg-slate-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700',
     };
 
     const rotulos = {
@@ -287,7 +287,7 @@ export default function TabelaBoletos({
                   onClick={() => aoMudarPagina(pagina)}
                   className={`relative inline-flex items-center border px-4 py-2 text-sm font-medium ${
                     pagina === paginaAtual
-                      ? 'z-10 border-blue-500 bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300'
+                      ? 'z-10 border-marca-500 bg-marca-50 text-marca-600 dark:bg-marca-950/50 dark:text-marca-300'
                       : 'border-gray-300 bg-white text-gray-500 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
                   }`}
                 >

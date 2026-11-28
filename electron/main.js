@@ -7,6 +7,22 @@ const { app, BrowserWindow, dialog, ipcMain, Menu, Notification, Tray, nativeIma
 const { autoUpdater } = require('electron-updater');
 
 const emDesenvolvimento = Boolean(process.env.ELECTRON_START_URL);
+const NOME_APP = 'Gestão de Boletos Cemavi';
+const APP_ID = 'com.matheustheis.gestao-boletos';
+const ICONE_APP = path.join(__dirname, 'icone.png');
+
+// O Electron deriva a pasta de dados (onde ficam as planilhas no app
+// instalado) do productName. Ele mudou de "Gestao de Boletos" para
+// "Gestão de Boletos Cemavi"; fixar a pasta antiga evita que o app abra
+// sem as planilhas de quem ja usa o sistema.
+if (app.isPackaged) {
+  app.setPath('userData', path.join(app.getPath('appData'), 'Gestao de Boletos'));
+}
+app.setName(NOME_APP);
+// Faz os avisos do Windows mostrarem o nome e o icone do app (e nao "Electron").
+if (process.platform === 'win32') {
+  app.setAppUserModelId(APP_ID);
+}
 const HOST_SERVIDOR = '127.0.0.1';
 const PORTA_INICIAL = 3001;
 const TIMEOUT_HEALTHCHECK = 30000;
@@ -248,7 +264,7 @@ function encerrarServidor() {
 function criarJanela({ mostrar = true } = {}) {
   janelaPrincipal = new BrowserWindow({
     show: mostrar,
-    icon: path.join(__dirname, 'icone.png'),
+    icon: ICONE_APP,
     width: 1600,
     height: 1000,
     minWidth: 1200,
@@ -259,8 +275,8 @@ function criarJanela({ mostrar = true } = {}) {
       webSecurity: true,
       preload: path.join(__dirname, 'preload.js'),
     },
-    title: 'Gestao de Boletos',
-    backgroundColor: '#f9fafb',
+    title: NOME_APP,
+    backgroundColor: '#FAF7F7',
   });
 
   const urlInicial = obterUrlRenderer();
@@ -383,7 +399,8 @@ function avisarPrimeiraVezNaBandeja() {
   if (avisoBandejaMostrado || !Notification.isSupported()) return;
   avisoBandejaMostrado = true;
   new Notification({
-    title: 'Gestao de Boletos continua aberto',
+    icon: ICONE_APP,
+    title: `${NOME_APP} continua aberto`,
     body: 'O sistema segue monitorando as pastas na bandeja. Para fechar de vez, clique com o botao direito no icone e escolha Sair.',
   }).show();
 }
@@ -427,7 +444,7 @@ function atualizarMenuBandeja() {
   const inicializacao = obterInicializacaoComWindows();
   bandeja.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Abrir Gestao de Boletos', click: mostrarJanela },
+      { label: `Abrir ${NOME_APP}`, click: mostrarJanela },
       {
         label: 'Verificar pastas agora',
         click: () => {
@@ -451,9 +468,15 @@ function atualizarMenuBandeja() {
 }
 
 function criarBandeja() {
-  const icone = nativeImage.createFromPath(path.join(__dirname, 'icone.png')).resize({ width: 16, height: 16 });
+  // Versoes desenhadas para 16 e 32 px (telas com zoom de 200%), mais nitidas
+  // do que reduzir o icone grande.
+  const icone = nativeImage.createFromPath(path.join(__dirname, 'bandeja-16.png'));
+  icone.addRepresentation({
+    scaleFactor: 2,
+    buffer: fs.readFileSync(path.join(__dirname, 'bandeja-32.png')),
+  });
   bandeja = new Tray(icone);
-  bandeja.setToolTip('Gestao de Boletos - monitorando pastas');
+  bandeja.setToolTip(`${NOME_APP} - monitorando pastas`);
   bandeja.on('click', mostrarJanela);
   atualizarMenuBandeja();
 }
@@ -497,6 +520,7 @@ async function verificarNovasImportacoes() {
     // Mostra no maximo 3 avisos por vez para nao inundar a tela.
     for (const evento of novos.slice(-3)) {
       const aviso = new Notification({
+        icon: ICONE_APP,
         title: evento.sucesso ? `Arquivo lido: ${evento.arquivo}` : `Falha ao ler: ${evento.arquivo}`,
         body: evento.mensagem,
       });

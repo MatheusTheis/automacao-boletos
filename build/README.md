@@ -1,16 +1,9 @@
-# Icone da Aplicacao
+﻿# Icone da Aplicacao
 
-Para gerar o instalador com icone personalizado, adicione os arquivos desta pasta antes do build.
+`icon.png` (512x512) e o icone Cemavi usado no instalador, no .exe e nos atalhos.
+O electron-builder gera o .ico do Windows a partir dele (configurado em
+`package.json` > `build.win.icon`).
 
-## Windows
-
-- `icon.ico`: icone do sistema em formato ICO, preferencialmente em 256x256
-
-## Como preparar
-
-1. Crie uma imagem base em PNG com 512x512.
-2. Converta para ICO.
-3. Salve o arquivo como `icon.ico` nesta pasta.
-4. Execute `npm run electron:build:win`.
-
-Enquanto o arquivo nao existir, o Electron usara o icone padrao.
+Os arquivos de origem (logo branco, monograma e todos os tamanhos) ficam em
+`design/identidade-cemavi/`. Para trocar o icone, substitua `icon.png` por outro
+PNG quadrado de pelo menos 256x256 e rode `npm run electron:build:win`.

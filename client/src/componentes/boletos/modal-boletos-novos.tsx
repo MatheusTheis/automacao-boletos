@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { montarUrlApi } from '../../servicos/api';
+import logoCemaviBranco from '../../assets/logo-cemavi-branco.png';
 import { EmpresaSistema } from '../../tipos/boletos';
 
 interface BoletoEmRevisao {
@@ -139,7 +140,7 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
     <>
       {aguardandoVarredura && (
         <div className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm text-slate-600 shadow-lg dark:bg-slate-900 dark:text-slate-300">
-          <svg className="h-4 w-4 animate-spin text-blue-600" fill="none" viewBox="0 0 24 24">
+          <svg className="h-4 w-4 animate-spin text-marca-600" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
           </svg>
@@ -151,7 +152,7 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
         <button
           type="button"
           onClick={() => setAberto(true)}
-          className="fixed bottom-4 right-4 z-40 rounded-full bg-gradient-to-r from-blue-600 to-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-lg hover:brightness-110"
+          className="fixed bottom-4 right-4 z-40 rounded-full bg-marca-600 px-5 py-3 text-sm font-semibold text-white shadow-lg hover:brightness-110"
         >
           {itens.length} boleto(s) novo(s) para revisar
         </button>
@@ -160,13 +161,16 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
       {aberto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
-            <div className="bg-gradient-to-r from-blue-600 to-emerald-600 px-6 py-5 text-white">
+            <div className="flex items-center gap-5 bg-marca-600 px-6 py-5 text-white">
+              <img src={logoCemaviBranco} alt="Cemavi" className="hidden h-11 w-auto select-none sm:block" draggable={false} />
+              <div>
               <h2 className="text-xl font-bold">{saudacao()}! Bem-vindo de volta.</h2>
               <p className="mt-1 text-sm text-white/90">
                 {itens.length > 0
                   ? `Encontramos ${itens.length} boleto(s) novo(s) nas pastas monitoradas que ainda nao estao cadastrados. Total de ${formatoMoeda.format(valorTotal)}. Revise antes de adicionar.`
                   : 'Nao ha mais boletos aguardando revisao.'}
               </p>
+              </div>
             </div>
 
             {mensagem && (
@@ -255,7 +259,7 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
                       type="button"
                       onClick={() => decidir('aceitar', [...selecionados])}
                       disabled={processando || selecionados.size === 0}
-                      className="rounded-md border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-400 dark:text-blue-300 dark:hover:bg-slate-800"
+                      className="rounded-md border border-marca-600 px-4 py-2 text-sm font-semibold text-marca-700 hover:bg-marca-50 disabled:opacity-50 dark:border-marca-400 dark:text-marca-300 dark:hover:bg-slate-800"
                     >
                       Aceitar selecionados ({selecionados.size})
                     </button>
@@ -264,7 +268,7 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
                     type="button"
                     onClick={() => decidir('aceitar')}
                     disabled={processando}
-                    className="rounded-md bg-gradient-to-r from-blue-600 to-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow hover:brightness-110 disabled:opacity-50"
+                    className="rounded-md bg-marca-600 px-5 py-2 text-sm font-semibold text-white shadow hover:brightness-110 disabled:opacity-50"
                   >
                     {processando ? 'Cadastrando...' : `Aceitar todos (${itens.length})`}
                   </button>

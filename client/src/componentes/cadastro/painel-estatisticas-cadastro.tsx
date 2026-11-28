@@ -47,10 +47,10 @@ function CartaoEstatistica({ titulo, valor, total, cor }: PropriedadesCartaoEsta
   const percentual = total > 0 ? (valor / total) * 100 : 0;
   const larguraBarra = Math.min(percentual, 100);
   const cores = {
-    blue: 'bg-blue-500',
+    blue: 'bg-slate-500',
     green: 'bg-green-500',
     yellow: 'bg-yellow-500',
-    red: 'bg-red-500',
+    red: 'bg-atraso-700',
   };
 
   return (
