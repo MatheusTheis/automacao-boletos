@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import CardsResumo from '../componentes/boletos/cards-resumo';
 import PainelFiltros from '../componentes/boletos/painel-filtros';
 import TabelaBoletos from '../componentes/boletos/tabela-boletos';
-import BotaoAlternarTema from '../componentes/compartilhado/botao-alternar-tema';
-import BotaoVerificarAtualizacoes from '../componentes/compartilhado/botao-verificar-atualizacoes';
-import CabecalhoMarca, {
-  classeBotaoCabecalhoContorno,
-  classeBotaoCabecalhoPrincipal,
-} from '../componentes/compartilhado/cabecalho-marca';
-import PainelMonitoramento from '../componentes/compartilhado/painel-monitoramento';
+import LayoutApp, {
+  classeBotaoPrincipal,
+  classeBotaoSecundario,
+  EstadoNavegacaoConfiguracoes,
+  TopoPagina,
+} from '../componentes/compartilhado/layout-app';
+import PainelConfiguracoes, { AbaConfiguracoes } from '../componentes/configuracoes/painel-configuracoes';
 import ModalBoletosNovos from '../componentes/boletos/modal-boletos-novos';
 import { montarUrlApi } from '../servicos/api';
 import { parsearArquivoRemessa } from '../servicos/parser-remessa';
@@ -36,6 +36,7 @@ function salvarFiltroAnoMemoria(mapa: Record<string, string>) {
 
 export default function PaginaBoletos() {
   const navigate = useNavigate();
+  const location = useLocation();
   const inputArquivoRemessaRef = useRef<HTMLInputElement | null>(null);
   const inputPastaRemessaRef = useRef<HTMLInputElement | null>(null);
   const inputPdfPagosRef = useRef<HTMLInputElement | null>(null);
@@ -55,7 +56,23 @@ export default function PaginaBoletos() {
   const [overlayImportacaoFechado, setOverlayImportacaoFechado] = useState(false);
   const [progressoImportacao, setProgressoImportacao] = useState<{ atual: number; total: number } | null>(null);
   const [importandoPagos, setImportandoPagos] = useState(false);
-  const [sidebarAberta, setSidebarAberta] = useState(false);
+  const [configuracoesAbertas, setConfiguracoesAbertas] = useState(false);
+  const [abaConfiguracoes, setAbaConfiguracoes] = useState<AbaConfiguracoes>('geral');
+
+  const abrirConfiguracoes = (aba: AbaConfiguracoes = 'geral') => {
+    setAbaConfiguracoes(aba);
+    setConfiguracoesAbertas(true);
+  };
+
+  // O menu lateral das outras paginas volta para ca pedindo um painel.
+  useEffect(() => {
+    const pedido = (location.state as EstadoNavegacaoConfiguracoes | null)?.abrirConfiguracoes;
+    if (pedido) {
+      abrirConfiguracoes(pedido);
+      navigate(location.pathname + location.search, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state]);
   const [modalEmpresaAberto, setModalEmpresaAberto] = useState(false);
   const [nomeNovaEmpresa, setNomeNovaEmpresa] = useState('');
   const [camposSelecionados, setCamposSelecionados] = useState<string[]>(CAMPOS_PADRAO_EMPRESA);
@@ -594,166 +611,140 @@ export default function PaginaBoletos() {
   };
 
   return (
-    <div className="min-h-screen bg-papel transition-colors duration-300 dark:bg-[#0f0c0c]">
-      <button
-        type="button"
-        onClick={() => setSidebarAberta(valor => !valor)}
-        className="fixed left-4 top-32 z-40 inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-3 py-2 text-slate-700 shadow-md transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-        title="Gerenciar planilhas"
-      >
-        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-        </svg>
-        <span className="text-xs font-semibold uppercase tracking-wide">Menu Excel</span>
-      </button>
-
-      {sidebarAberta && (
-        <button type="button" className="fixed inset-0 z-30 bg-black/30" onClick={() => setSidebarAberta(false)} aria-label="Fechar painel lateral" />
-      )}
-
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 w-80 transform overflow-y-auto border-r border-slate-200 bg-white p-4 shadow-xl transition-transform duration-300 dark:border-slate-800 dark:bg-slate-900 ${
-          sidebarAberta ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Gestao de Excel</h2>
-          <button
-            type="button"
-            onClick={() => setSidebarAberta(false)}
-            className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <p className="mb-4 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-          Aqui voce pode cadastrar empresas, criar novos anos em branco e baixar os arquivos Excel por periodo ou consolidados.
-        </p>
-
-        <div className="space-y-4">
-          <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Cadastro de Empresas</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Crie novas empresas e personalize os campos/tabelas iniciais no cadastro.
+    <LayoutApp ativo="boletos" empresaSelecionada={empresaSelecionada} aoAbrirConfiguracoes={abrirConfiguracoes}>
+      <PainelConfiguracoes
+        aberto={configuracoesAbertas}
+        aoFechar={() => setConfiguracoesAbertas(false)}
+        aba={abaConfiguracoes}
+        aoTrocarAba={setAbaConfiguracoes}
+        empresas={empresas}
+        conteudoPlanilhas={
+          <>
+            <p className="mb-4 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              Aqui voce pode cadastrar empresas, criar novos anos em branco e baixar os arquivos Excel por periodo ou consolidados.
             </p>
-            <button
-              type="button"
-              onClick={() => setModalEmpresaAberto(true)}
-              className="mt-3 w-full rounded-md bg-marca-600 px-3 py-2 text-sm font-semibold text-white hover:bg-marca-700"
-            >
-              Adicionar empresa
-            </button>
-          </div>
 
-          <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Adicionar novo ano</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Cria um novo periodo anual em branco, mantendo apenas a estrutura das abas.
-            </p>
-            <div className="mt-3 space-y-2">
-              <select
-                value={empresaGerenciamento}
-                onChange={evento => setEmpresaGerenciamento(evento.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              >
-                {empresas.map(empresa => (
-                  <option key={empresa.id} value={empresa.id}>
-                    {empresa.nome}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="number"
-                value={novoAnoEmBranco}
-                onChange={evento => setNovoAnoEmBranco(evento.target.value)}
-                placeholder="Ano"
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
-              <button
-                type="button"
-                onClick={criarPeriodoEmBranco}
-                disabled={gerenciandoPeriodo}
-                className="w-full rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-              >
-                {gerenciandoPeriodo ? 'Criando...' : 'Criar ano em branco'}
-              </button>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Baixar dados</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Escolha baixar um arquivo anual especifico ou um consolidado unico com todos os anos.
-            </p>
-            <div className="mt-3 space-y-2">
-              <select
-                value={empresaGerenciamento}
-                onChange={evento => setEmpresaGerenciamento(evento.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              >
-                {empresas.map(empresa => (
-                  <option key={empresa.id} value={empresa.id}>
-                    {empresa.nome}
-                  </option>
-                ))}
-              </select>
-
-              <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-4">
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Cadastro de Empresas</h3>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Crie novas empresas e personalize os campos/tabelas iniciais no cadastro.
+                </p>
                 <button
                   type="button"
-                  onClick={() => setModoDownloadExcel('ano')}
-                  className={`rounded-md px-3 py-2 text-sm font-medium ${
-                    modoDownloadExcel === 'ano'
-                      ? 'bg-marca-600 text-white'
-                      : 'border border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200'
-                  }`}
+                  onClick={() => setModalEmpresaAberto(true)}
+                  className="mt-3 w-full rounded-md bg-marca-600 px-3 py-2 text-sm font-semibold text-white hover:bg-marca-700"
                 >
-                  Ano especifico
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModoDownloadExcel('todos')}
-                  className={`rounded-md px-3 py-2 text-sm font-medium ${
-                    modoDownloadExcel === 'todos'
-                      ? 'bg-marca-600 text-white'
-                      : 'border border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200'
-                  }`}
-                >
-                  Todos os anos
+                  Adicionar empresa
                 </button>
               </div>
 
-              {modoDownloadExcel === 'ano' && (
-                <select
-                  value={anoDownload}
-                  onChange={evento => setAnoDownload(evento.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                >
-                  {(dadosPeriodosGerenciamento?.periodos || []).map(periodo => (
-                    <option key={periodo} value={periodo}>
-                      {periodo}
-                    </option>
-                  ))}
-                </select>
-              )}
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Adicionar novo ano</h3>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Cria um novo periodo anual em branco, mantendo apenas a estrutura das abas.
+                </p>
+                <div className="mt-3 space-y-2">
+                  <select
+                    value={empresaGerenciamento}
+                    onChange={evento => setEmpresaGerenciamento(evento.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  >
+                    {empresas.map(empresa => (
+                      <option key={empresa.id} value={empresa.id}>
+                        {empresa.nome}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    value={novoAnoEmBranco}
+                    onChange={evento => setNovoAnoEmBranco(evento.target.value)}
+                    placeholder="Ano"
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                  <button
+                    type="button"
+                    onClick={criarPeriodoEmBranco}
+                    disabled={gerenciandoPeriodo}
+                    className="w-full rounded-md bg-marca-600 px-3 py-2 text-sm font-semibold text-white hover:bg-marca-700 disabled:opacity-50"
+                  >
+                    {gerenciandoPeriodo ? 'Criando...' : 'Criar ano em branco'}
+                  </button>
+                </div>
+              </div>
 
-              <button
-                type="button"
-                onClick={baixarExcel}
-                disabled={baixandoExcel}
-                className="w-full rounded-md bg-marca-700 px-3 py-2 text-sm font-semibold text-white hover:bg-marca-800 disabled:opacity-50"
-              >
-                {baixandoExcel ? 'Baixando...' : 'Baixar Excel'}
-              </button>
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Baixar dados</h3>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Escolha baixar um arquivo anual especifico ou um consolidado unico com todos os anos.
+                </p>
+                <div className="mt-3 space-y-2">
+                  <select
+                    value={empresaGerenciamento}
+                    onChange={evento => setEmpresaGerenciamento(evento.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  >
+                    {empresas.map(empresa => (
+                      <option key={empresa.id} value={empresa.id}>
+                        {empresa.nome}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setModoDownloadExcel('ano')}
+                      className={`rounded-md px-3 py-2 text-sm font-medium ${
+                        modoDownloadExcel === 'ano'
+                          ? 'bg-marca-600 text-white'
+                          : 'border border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200'
+                      }`}
+                    >
+                      Ano especifico
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModoDownloadExcel('todos')}
+                      className={`rounded-md px-3 py-2 text-sm font-medium ${
+                        modoDownloadExcel === 'todos'
+                          ? 'bg-marca-600 text-white'
+                          : 'border border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200'
+                      }`}
+                    >
+                      Todos os anos
+                    </button>
+                  </div>
+
+                  {modoDownloadExcel === 'ano' && (
+                    <select
+                      value={anoDownload}
+                      onChange={evento => setAnoDownload(evento.target.value)}
+                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    >
+                      {(dadosPeriodosGerenciamento?.periodos || []).map(periodo => (
+                        <option key={periodo} value={periodo}>
+                          {periodo}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={baixarExcel}
+                    disabled={baixandoExcel}
+                    className="w-full rounded-md bg-marca-700 px-3 py-2 text-sm font-semibold text-white hover:bg-marca-800 disabled:opacity-50"
+                  >
+                    {baixandoExcel ? 'Baixando...' : 'Baixar Excel'}
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-
-          <PainelMonitoramento empresas={empresas} />
-        </div>
-      </aside>
+          </>
+        }
+      />
 
       <ModalBoletosNovos empresas={empresas} />
 
@@ -910,86 +901,114 @@ export default function PaginaBoletos() {
         </div>
       )}
 
-      <CabecalhoMarca
-        titulo="Gestão de Boletos"
-        subtitulo="Visualize e gerencie todos os boletos cadastrados por empresa."
-        acoes={
-          <>
-          <BotaoVerificarAtualizacoes variante="faixa" />
-          <BotaoAlternarTema variante="faixa" />
-          <button
-            onClick={() => navigate('/conferencia-pagamentos')}
-            className={classeBotaoCabecalhoContorno}
-            title="Boletos pendentes de conferencia (divergencia ou nao encontrados)"
-          >
-            <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            Conferência de Pagamentos
-          </button>
-          <button
-            onClick={() => navigate('/cadastro', { state: { empresaSelecionada } })}
-            className={classeBotaoCabecalhoPrincipal}
-          >
-            <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            Registrar Boleto
-          </button>
-          </>
-        }
-      />
+      <div className="mx-auto max-w-[1400px] px-8 py-7">
+        <TopoPagina
+          titulo="Boletos"
+          extra={
+            empresas.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="inline-flex flex-wrap rounded-lg bg-white p-1 shadow-sm ring-1 ring-inset ring-slate-200 dark:bg-slate-900 dark:ring-slate-700" role="tablist" aria-label="Empresas">
+                  {empresas.map(empresa => (
+                    <button
+                      key={empresa.id}
+                      role="tab"
+                      aria-selected={empresaSelecionada === empresa.id}
+                      onClick={() => aoSelecionarEmpresa(empresa.id)}
+                      className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                        empresaSelecionada === empresa.id
+                          ? 'bg-zinc-800 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                      }`}
+                    >
+                      {empresa.nome}
+                    </button>
+                  ))}
+                </div>
+                {empresaSelecionada && (dadosPeriodosEmpresa?.periodos || []).length > 0 && (
+                  <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                    Ano
+                    <select
+                      id="filtro-ano"
+                      value={anoSelecionado}
+                      onChange={evento => aoSelecionarAno(evento.target.value)}
+                      className="rounded-lg border-0 bg-white py-1.5 pl-3 pr-8 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-marca-500 dark:bg-slate-900 dark:text-slate-100 dark:ring-slate-700"
+                    >
+                      <option value="">Todos</option>
+                      {(dadosPeriodosEmpresa?.periodos || []).map(periodo => (
+                        <option key={periodo} value={periodo}>
+                          {periodo}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            ) : null
+          }
+          acoes={
+            empresaSelecionada ? (
+              <>
+                <input ref={inputArquivoRemessaRef} type="file" accept=".txt,text/plain" multiple className="hidden" onChange={importarArquivosRemessa} />
+                <input
+                  ref={inputPastaRemessaRef}
+                  type="file"
+                  className="hidden"
+                  onChange={importarArquivosRemessa}
+                  {...({ webkitdirectory: 'true', directory: 'true' } as Record<string, string>)}
+                />
+                <input ref={inputPdfPagosRef} type="file" accept=".pdf,application/pdf" className="hidden" onChange={importarBoletosPagos} />
+                <button
+                  onClick={() => inputPdfPagosRef.current?.click()}
+                  disabled={importandoPagos}
+                  className={classeBotaoSecundario}
+                  title="Importar PDF de titulos liquidados (boletos pagos) do banco"
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  {importandoPagos ? 'Importando...' : 'Importar Boletos Pagos'}
+                </button>
+                <button
+                  onClick={() => inputPastaRemessaRef.current?.click()}
+                  disabled={importandoRemessa}
+                  className={classeBotaoSecundario}
+                  title={`Importar todos os arquivos de remessa de uma pasta para ${nomeEmpresaAtual}`}
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+                  </svg>
+                  {importandoRemessa ? 'Importando...' : 'Importar Pasta'}
+                </button>
+                <button
+                  onClick={() => inputArquivoRemessaRef.current?.click()}
+                  disabled={importandoRemessa}
+                  className={classeBotaoPrincipal}
+                  title={`Importar um ou mais arquivos de remessa para ${nomeEmpresaAtual}`}
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                  </svg>
+                  {importandoRemessa ? 'Importando...' : 'Importar Remessa'}
+                </button>
+              </>
+            ) : null
+          }
+        />
 
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-8">
+        <div className={carregandoEmpresas || empresas.length === 0 ? 'mb-6' : ''}>
           {carregandoEmpresas ? (
             <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
               Carregando empresas...
             </div>
           ) : empresas.length === 0 ? (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-              Nenhuma empresa cadastrada. Abra o menu lateral para cadastrar a primeira empresa.
+              Nenhuma empresa cadastrada.{' '}
+              <button type="button" onClick={() => abrirConfiguracoes('planilhas')} className="font-semibold underline">
+                Abrir Configurações &gt; Planilhas
+              </button>{' '}
+              para cadastrar a primeira empresa.
             </div>
-          ) : (
-            <div className="border-b border-gray-200 dark:border-slate-800">
-              <nav className="-mb-px flex flex-wrap gap-6" aria-label="Empresas">
-                {empresas.map(empresa => (
-                  <button
-                    key={empresa.id}
-                    onClick={() => aoSelecionarEmpresa(empresa.id)}
-                    className={`whitespace-nowrap border-b-2 px-1 py-4 text-sm font-medium ${
-                      empresaSelecionada === empresa.id
-                        ? 'border-marca-500 text-marca-600 dark:text-marca-400'
-                        : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    {empresa.nome}
-                  </button>
-                ))}
-              </nav>
-            </div>
-          )}
-
-          {empresaSelecionada && (dadosPeriodosEmpresa?.periodos || []).length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <label htmlFor="filtro-ano" className="text-sm font-medium text-gray-700 dark:text-slate-300">
-                Período (ano):
-              </label>
-              <select
-                id="filtro-ano"
-                value={anoSelecionado}
-                onChange={evento => aoSelecionarAno(evento.target.value)}
-                className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-marca-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              >
-                <option value="">Todos</option>
-                {(dadosPeriodosEmpresa?.periodos || []).map(periodo => (
-                  <option key={periodo} value={periodo}>
-                    {periodo}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          ) : null}
         </div>
 
         {empresaSelecionada && resumoCards && <CardsResumo resumo={resumoCards} />}
@@ -1019,73 +1038,15 @@ export default function PaginaBoletos() {
         )}
 
         {empresaSelecionada && (
-          <div className="mb-4 flex justify-end gap-2">
-            <input
-              ref={inputArquivoRemessaRef}
-              type="file"
-              accept=".txt,text/plain"
-              multiple
-              className="hidden"
-              onChange={importarArquivosRemessa}
-            />
-
-            <input
-              ref={inputPastaRemessaRef}
-              type="file"
-              className="hidden"
-              onChange={importarArquivosRemessa}
-              {...({ webkitdirectory: 'true', directory: 'true' } as Record<string, string>)}
-            />
-
-            <button
-              onClick={() => inputArquivoRemessaRef.current?.click()}
-              disabled={importandoRemessa}
-              className="inline-flex items-center rounded-md bg-marca-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-marca-700 disabled:cursor-not-allowed disabled:opacity-50"
-              title={`Importar um ou mais arquivos de remessa para ${nomeEmpresaAtual}`}
-            >
-              <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-              </svg>
-              {importandoRemessa ? 'Importando...' : 'Importar Remessa'}
-            </button>
-
-            <button
-              onClick={() => inputPastaRemessaRef.current?.click()}
-              disabled={importandoRemessa}
-              className="inline-flex items-center rounded-md border border-marca-600 bg-white px-4 py-2 text-sm font-medium text-marca-700 shadow-sm hover:bg-marca-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-marca-500 dark:bg-slate-900 dark:text-marca-300 dark:hover:bg-slate-800"
-              title={`Importar todos os arquivos de remessa de uma pasta para ${nomeEmpresaAtual}`}
-            >
-              <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
-              </svg>
-              {importandoRemessa ? 'Importando...' : 'Importar Pasta'}
-            </button>
-
-            <input
-              ref={inputPdfPagosRef}
-              type="file"
-              accept=".pdf,application/pdf"
-              className="hidden"
-              onChange={importarBoletosPagos}
-            />
-
-            <button
-              onClick={() => inputPdfPagosRef.current?.click()}
-              disabled={importandoPagos}
-              className="inline-flex items-center rounded-md border border-marca-200 bg-white text-marca-700 hover:bg-marca-50 dark:border-marca-800 dark:bg-slate-900 dark:text-marca-300 dark:hover:bg-slate-800 px-4 py-2 text-sm font-medium shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50"
-              title="Importar PDF de titulos liquidados (boletos pagos) do banco"
-            >
-              <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              {importandoPagos ? 'Importando...' : 'Importar Boletos Pagos'}
-            </button>
-
+          <div className="mb-3 flex justify-end">
             <button
               onClick={exportarPdfAtrasos}
               disabled={baixandoPdf}
-              className="inline-flex items-center rounded-md bg-atraso-700 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-atraso-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-atraso-700 ring-1 ring-inset ring-atraso-200 transition hover:bg-atraso-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-atraso-300 dark:ring-atraso-800 dark:hover:bg-atraso-950/40"
             >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v12m0 0l-4-4m4 4l4-4M5 20h14" />
+              </svg>
               {baixandoPdf ? 'Gerando...' : 'Exportar PDF (Atrasos)'}
             </button>
           </div>
@@ -1143,6 +1104,6 @@ export default function PaginaBoletos() {
           </div>
         )}
       </div>
-    </div>
+    </LayoutApp>
   );
 }

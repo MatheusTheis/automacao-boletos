@@ -634,7 +634,7 @@ app.get('/api/monitoramento/versao', (_req, res) => {
 });
 
 app.post('/api/monitoramento/pastas', (req, res) => {
-  const { caminho, empresa, importarExistentes } = req.body || {};
+  const { caminho, empresa, tipo, importarExistentes } = req.body || {};
   if (typeof caminho !== 'string') {
     return res.status(400).json({ erro: 'Informe o caminho da pasta.' });
   }
@@ -642,6 +642,7 @@ app.post('/api/monitoramento/pastas', (req, res) => {
   const resultado = adicionarPasta({
     caminho,
     empresa: typeof empresa === 'string' ? empresa : '',
+    tipo: tipo === 'remessas' || tipo === 'pagos' ? tipo : 'ambos',
     importarExistentes: Boolean(importarExistentes),
   });
 

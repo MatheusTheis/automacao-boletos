@@ -1,13 +1,9 @@
 import { useTema } from '../../contexto/tema-contexto';
-import { classeBotaoCabecalhoContorno } from './cabecalho-marca';
 
-// "faixa": botao colocado sobre a faixa vermelha do cabecalho (igual nos dois temas).
-export default function BotaoAlternarTema({ variante = 'padrao' }: { variante?: 'padrao' | 'faixa' }) {
+export default function BotaoAlternarTema() {
   const { temaEscuro, alternarTema } = useTema();
   const classe =
-    variante === 'faixa'
-      ? `${classeBotaoCabecalhoContorno} gap-2`
-      : 'inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    'inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
 
   return (
     <button

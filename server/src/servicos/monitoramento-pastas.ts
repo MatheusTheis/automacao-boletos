@@ -4,8 +4,7 @@ import { randomUUID } from 'crypto';
 import { obterDiretorioBoletos } from './leitura-planilhas.js';
 import { listarEmpresas, normalizarIdEmpresa } from './empresas.js';
 import { parsearArquivoRemessa } from './parser-remessa.js';
-import { ErroImportacao, importarPdfPagos } from './importacoes.js';
-import { enfileirarRegistrosRemessa } from './revisao-boletos.js';
+import { enfileirarPagamentosPdf, enfileirarRegistrosRemessa } from './revisao-boletos.js';
 
 /**
  * Monitoramento de pastas.
@@ -32,9 +31,13 @@ const TEMPO_ESTABILIDADE_MS = 5000;
 const PROFUNDIDADE_MAXIMA = 5;
 const LIMITE_HISTORICO = 50;
 
+// Que arquivos a pasta recebe. Pastas criadas antes desta opcao valem como "ambos".
+export type TipoPasta = 'remessas' | 'pagos' | 'ambos';
+
 export interface PastaMonitorada {
   id: string;
   caminho: string;
+  tipo: TipoPasta;
   // Empresa para os arquivos de remessa (.txt). Nos PDFs a empresa e
   // detectada pelo beneficiario; se nao for possivel, usa esta.
   empresa: string;
@@ -103,7 +106,7 @@ function obterConfiguracao(): ConfiguracaoMonitoramento {
     const lido = lerJson<Partial<ConfiguracaoMonitoramento>>(caminhoNoDiretorioBoletos(ARQUIVO_CONFIG), {});
     configuracao = {
       intervaloSegundos: Math.max(INTERVALO_MINIMO_SEGUNDOS, Number(lido.intervaloSegundos) || INTERVALO_PADRAO_SEGUNDOS),
-      pastas: Array.isArray(lido.pastas) ? lido.pastas : [],
+      pastas: Array.isArray(lido.pastas) ? lido.pastas.map(pasta => ({ ...pasta, tipo: pasta.tipo || 'ambos' })) : [],
     };
   }
   return configuracao;
@@ -141,7 +144,14 @@ function tipoDoArquivo(nome: string): 'remessa' | 'pagos' | null {
   return null;
 }
 
-function listarArquivosRecursivo(diretorio: string, profundidade = 0): string[] {
+function aceitaArquivo(tipoPasta: TipoPasta, nome: string): boolean {
+  const tipo = tipoDoArquivo(nome);
+  if (!tipo) return false;
+  if (tipoPasta === 'ambos') return true;
+  return tipoPasta === 'remessas' ? tipo === 'remessa' : tipo === 'pagos';
+}
+
+function listarArquivosRecursivo(diretorio: string, tipoPasta: TipoPasta, profundidade = 0): string[] {
   if (profundidade > PROFUNDIDADE_MAXIMA) return [];
 
   const resultado: string[] = [];
@@ -149,8 +159,8 @@ function listarArquivosRecursivo(diretorio: string, profundidade = 0): string[] 
     if (entrada.name.startsWith('.') || entrada.name.startsWith('~$')) continue;
     const caminho = path.join(diretorio, entrada.name);
     if (entrada.isDirectory()) {
-      resultado.push(...listarArquivosRecursivo(caminho, profundidade + 1));
-    } else if (entrada.isFile() && tipoDoArquivo(entrada.name)) {
+      resultado.push(...listarArquivosRecursivo(caminho, tipoPasta, profundidade + 1));
+    } else if (entrada.isFile() && aceitaArquivo(tipoPasta, entrada.name)) {
       resultado.push(caminho);
     }
   }
@@ -192,22 +202,14 @@ async function processarArquivo(caminho: string, pasta: PastaMonitorada) {
     return;
   }
 
-  try {
-    const r = await importarPdfPagos(buffer, undefined);
-    const partes = [`${r.aplicados} marcado(s) como pago`];
-    if (r.pendentes > 0) partes.push(`${r.pendentes} para conferencia`);
-    registrarHistorico({ arquivo: nomeExibicao, tipo, sucesso: true, mensagem: `${r.empresa}: ${partes.join(', ')}.` });
-  } catch (erro) {
-    // Sem beneficiario reconhecido: tenta de novo usando a empresa da pasta.
-    if (erro instanceof ErroImportacao && pasta.empresa && /empresa/i.test(erro.message)) {
-      const r = await importarPdfPagos(buffer, pasta.empresa);
-      const partes = [`${r.aplicados} marcado(s) como pago`];
-      if (r.pendentes > 0) partes.push(`${r.pendentes} para conferencia`);
-      registrarHistorico({ arquivo: nomeExibicao, tipo, sucesso: true, mensagem: `${r.empresa}: ${partes.join(', ')}.` });
-      return;
-    }
-    throw erro;
-  }
+  // Tambem nao da baixa direto: os pagamentos que batem vao para a fila de
+  // revisao; valor divergente ou boleto inexistente vao para a Conferencia.
+  const r = await enfileirarPagamentosPdf(buffer, pasta.empresa, nomeExibicao);
+  const partes = [`${r.novos} pagamento(s) aguardando revisao`];
+  if (r.jaPagos > 0) partes.push(`${r.jaPagos} ja estava(m) pago(s)`);
+  if (r.jaNaFila > 0) partes.push(`${r.jaNaFila} ja estava(m) na revisao`);
+  if (r.conferencia > 0) partes.push(`${r.conferencia} para conferencia`);
+  registrarHistorico({ arquivo: nomeExibicao, tipo, sucesso: true, mensagem: `${r.empresa}: ${partes.join(', ')}.` });
 }
 
 async function verificarPasta(pasta: PastaMonitorada) {
@@ -220,7 +222,7 @@ async function verificarPasta(pasta: PastaMonitorada) {
   const mapa = obterProcessados();
   const agora = Date.now();
 
-  for (const caminho of listarArquivosRecursivo(pasta.caminho)) {
+  for (const caminho of listarArquivosRecursivo(pasta.caminho, pasta.tipo)) {
     let info: fs.Stats;
     try {
       info = fs.statSync(caminho);
@@ -254,8 +256,30 @@ async function verificarPasta(pasta: PastaMonitorada) {
   }
 }
 
+// Varredura em andamento. Quem pede uma nova enquanto outra roda espera a
+// atual terminar e depois roda de novo (pode ter chegado arquivo ou pasta nova).
+let varreduraAtual: Promise<void> | null = null;
+let novaVarreduraPedida = false;
+
 export async function verificarAgora(): Promise<void> {
-  if (verificando) return;
+  if (varreduraAtual) {
+    novaVarreduraPedida = true;
+    await varreduraAtual;
+    if (novaVarreduraPedida) {
+      novaVarreduraPedida = false;
+      return verificarAgora();
+    }
+    // outra chamada que tambem esperava ja disparou a nova varredura
+    if (varreduraAtual) await varreduraAtual;
+    return;
+  }
+  varreduraAtual = executarVarredura().finally(() => {
+    varreduraAtual = null;
+  });
+  return varreduraAtual;
+}
+
+async function executarVarredura(): Promise<void> {
   verificando = true;
   try {
     for (const pasta of obterConfiguracao().pastas.filter(item => item.ativa)) {
@@ -309,7 +333,7 @@ export function obterStatus(): StatusMonitoramento {
   };
 }
 
-export function adicionarPasta(dados: { caminho: string; empresa: string; importarExistentes: boolean }):
+export function adicionarPasta(dados: { caminho: string; empresa: string; tipo: TipoPasta; importarExistentes: boolean }):
   | { sucesso: true; pasta: PastaMonitorada }
   | { sucesso: false; erro: string } {
   const caminho = path.resolve(dados.caminho.trim());
@@ -326,8 +350,14 @@ export function adicionarPasta(dados: { caminho: string; empresa: string; import
     return { sucesso: false, erro: 'Empresa invalida.' };
   }
 
+  const tipo: TipoPasta = ['remessas', 'pagos', 'ambos'].includes(dados.tipo) ? dados.tipo : 'ambos';
+  if (tipo === 'remessas' && !empresa) {
+    return { sucesso: false, erro: 'Escolha a empresa das remessas desta pasta.' };
+  }
+
   const config = obterConfiguracao();
-  if (config.pastas.some(item => chaveArquivo(item.caminho) === chaveArquivo(caminho))) {
+  const existente = config.pastas.find(item => chaveArquivo(item.caminho) === chaveArquivo(caminho));
+  if (existente && (existente.tipo === tipo || existente.tipo === 'ambos')) {
     return { sucesso: false, erro: 'Esta pasta ja esta sendo monitorada.' };
   }
 
@@ -335,14 +365,23 @@ export function adicionarPasta(dados: { caminho: string; empresa: string; import
   // base: so o que chegar ou mudar dai em diante sera importado.
   if (!dados.importarExistentes) {
     const mapa = obterProcessados();
-    for (const arquivo of listarArquivosRecursivo(caminho)) {
+    for (const arquivo of listarArquivosRecursivo(caminho, tipo)) {
       const info = fs.statSync(arquivo);
       mapa[chaveArquivo(arquivo)] = { tamanho: info.size, modificadoEm: info.mtimeMs, processadoEm: new Date().toISOString() };
     }
     salvarProcessados();
   }
 
-  const pasta: PastaMonitorada = { id: randomUUID(), caminho, empresa, ativa: true, criadaEm: new Date().toISOString() };
+  // Mesma pasta ja cadastrada para o outro tipo: passa a receber os dois.
+  if (existente) {
+    existente.tipo = 'ambos';
+    if (!existente.empresa) existente.empresa = empresa;
+    salvarConfiguracao();
+    void verificarAgora();
+    return { sucesso: true, pasta: existente };
+  }
+
+  const pasta: PastaMonitorada = { id: randomUUID(), caminho, tipo, empresa, ativa: true, criadaEm: new Date().toISOString() };
   config.pastas.push(pasta);
   salvarConfiguracao();
   void verificarAgora();

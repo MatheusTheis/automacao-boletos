@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import CabecalhoMarca, { classeBotaoCabecalhoContorno } from '../componentes/compartilhado/cabecalho-marca';
-import BotaoAlternarTema from '../componentes/compartilhado/botao-alternar-tema';
+import LayoutApp, { classeBotaoSecundario, TopoPagina } from '../componentes/compartilhado/layout-app';
 import { montarUrlApi } from '../servicos/api';
 import { EmpresaSistema, ItemConferenciaPagamento } from '../tipos/boletos';
 
@@ -98,24 +97,20 @@ export default function PaginaConferenciaPagamentos() {
   };
 
   return (
-    <div className="min-h-screen bg-papel transition-colors duration-300 dark:bg-[#0f0c0c]">
-      <CabecalhoMarca
-        titulo="Conferência de Pagamentos"
-        subtitulo="Boletos do PDF de liquidação com valor diferente do sistema ou não encontrados. Nada é aplicado até você decidir."
-        acoes={
-          <>
-            <BotaoAlternarTema variante="faixa" />
-            <button onClick={() => navigate('/')} className={classeBotaoCabecalhoContorno}>
-              <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <LayoutApp ativo="conferencia">
+      <div className="mx-auto max-w-[1400px] px-8 py-7">
+        <TopoPagina
+          titulo="Conferência de pagamentos"
+          descricao="Boletos do PDF de liquidação com valor diferente do sistema ou não encontrados. Nada é aplicado até você decidir."
+          acoes={
+            <button onClick={() => navigate('/')} className={classeBotaoSecundario}>
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
               Voltar
             </button>
-          </>
-        }
-      />
-
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+          }
+        />
         <div className="mb-6 flex items-center gap-3">
           <label className="text-sm font-medium text-gray-700 dark:text-slate-300">Empresa</label>
           <select
@@ -251,6 +246,6 @@ export default function PaginaConferenciaPagamentos() {
           })}
         </div>
       </div>
-    </div>
+    </LayoutApp>
   );
 }

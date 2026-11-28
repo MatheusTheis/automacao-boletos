@@ -61,19 +61,11 @@ export default function TabelaBoletos({
   };
 
   const obterClasseLinha = (status: string) => {
-    if (status === 'atrasado') {
-      return 'bg-atraso-50 hover:bg-atraso-100 dark:bg-atraso-950/55 dark:hover:bg-atraso-950/70';
-    }
-
-    if (status === 'vence_hoje') {
-      return 'bg-amber-100/90 hover:bg-amber-100 dark:bg-amber-950/55 dark:hover:bg-amber-950/70';
-    }
-
-    if (status === 'pago') {
-      return 'bg-emerald-100/90 hover:bg-emerald-100 dark:bg-emerald-950/55 dark:hover:bg-emerald-950/70';
-    }
-
-    return 'bg-white hover:bg-slate-50 dark:bg-slate-900/60 dark:hover:bg-slate-800/70';
+    const base = 'hover:bg-slate-50 dark:hover:bg-slate-800/60';
+    // Fio colorido na borda esquerda so onde pede atencao; o resto da linha fica limpo.
+    if (status === 'atrasado') return `${base} shadow-[inset_3px_0_0_#9F1239]`;
+    if (status === 'vence_hoje') return `${base} shadow-[inset_3px_0_0_#EA580C]`;
+    return base;
   };
 
   const renderizarStatus = (boleto: Boleto) => {
@@ -157,14 +149,14 @@ export default function TabelaBoletos({
     alinhamento?: 'left' | 'center';
   }) => (
     <th
-      className={`cursor-pointer px-4 py-3 text-xs font-medium uppercase tracking-wider text-gray-700 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800 ${
+      className={`cursor-pointer px-4 py-3 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 ${
         alinhamento === 'center' ? 'text-center' : 'text-left'
       }`}
       onClick={() => aoOrdenar(campo)}
     >
       <div className={`flex items-center gap-2 ${alinhamento === 'center' ? 'justify-center' : ''}`}>
         <span className="whitespace-nowrap">{children}</span>
-        <span className="inline-flex min-w-[32px] items-center justify-center text-[11px] font-semibold text-gray-400 dark:text-slate-500">
+        <span className="inline-flex min-w-[32px] items-center justify-center text-[11px] font-semibold text-slate-300 dark:text-slate-600">
           {renderizarIconeOrdenacao(campo)}
         </span>
       </div>
@@ -172,7 +164,7 @@ export default function TabelaBoletos({
   );
 
   return (
-    <div className="relative overflow-hidden rounded-lg bg-white shadow transition-colors dark:bg-slate-900 dark:shadow-black/20">
+    <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors dark:border-slate-800 dark:bg-slate-900">
       {aviso && (
         <div
           className={`pointer-events-none fixed right-4 top-4 z-[70] max-w-sm rounded-lg px-4 py-3 text-sm font-medium shadow-lg ${
@@ -186,8 +178,8 @@ export default function TabelaBoletos({
       )}
 
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800">
-          <thead className="bg-gray-50 dark:bg-slate-950/70">
+        <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
+          <thead className="bg-slate-50/80 dark:bg-slate-950/60">
             <tr>
               <CabecalhoOrdenavel campo="cliente">Cliente</CabecalhoOrdenavel>
               <CabecalhoOrdenavel campo="nossoNumero">Nosso Número</CabecalhoOrdenavel>
@@ -196,12 +188,12 @@ export default function TabelaBoletos({
               <CabecalhoOrdenavel campo="vencimento">Vencimento</CabecalhoOrdenavel>
               <CabecalhoOrdenavel campo="situacao" alinhamento="center">Situação</CabecalhoOrdenavel>
               <CabecalhoOrdenavel campo="status" alinhamento="center">Status</CabecalhoOrdenavel>
-              <th className="w-16 px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-700 dark:text-slate-300">
+              <th className="w-16 px-4 py-3 text-right text-xs font-medium text-slate-500 dark:text-slate-400">
                 Excluir
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200 bg-white dark:divide-slate-800 dark:bg-slate-900">
+          <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
             {boletos.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-4 py-8 text-center text-gray-500 dark:text-slate-400">
@@ -213,7 +205,7 @@ export default function TabelaBoletos({
                 <tr key={`${boleto.nossoNumero}-${indice}`} className={`transition-colors ${obterClasseLinha(boleto.status)}`}>
                   <td className="px-4 py-3 text-sm text-gray-950 dark:text-slate-50">{boleto.cliente}</td>
                   <td className="px-4 py-3 font-mono text-sm text-gray-950 dark:text-slate-50">{boleto.nossoNumero}</td>
-                  <td className="px-4 py-3 text-sm text-gray-950 dark:text-slate-50">{formatarMoeda(boleto.valor)}</td>
+                  <td className="px-4 py-3 text-sm tabular-nums text-gray-950 dark:text-slate-50">{formatarMoeda(boleto.valor)}</td>
                   <td className="px-4 py-3 text-sm text-gray-800 dark:text-slate-200">{formatarDataIso(boleto.emissao)}</td>
                   <td className="px-4 py-3 text-sm text-gray-900 dark:text-slate-100">{formatarDataIso(boleto.vencimento)}</td>
                   <td className="px-4 py-3 text-center text-sm text-gray-800 dark:text-slate-200">{boleto.situacao || '-'}</td>

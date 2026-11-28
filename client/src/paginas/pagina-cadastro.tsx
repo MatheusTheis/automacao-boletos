@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import CabecalhoMarca, { classeBotaoCabecalhoContorno } from '../componentes/compartilhado/cabecalho-marca';
-import BotaoAlternarTema from '../componentes/compartilhado/botao-alternar-tema';
+import LayoutApp, { classeBotaoSecundario, TopoPagina } from '../componentes/compartilhado/layout-app';
 import PainelEstatisticasCadastro from '../componentes/cadastro/painel-estatisticas-cadastro';
 import { useEstatisticasEmpresa } from '../ganchos/use-estatisticas-empresa';
 import { montarUrlApi } from '../servicos/api';
@@ -368,21 +367,17 @@ export default function PaginaCadastro() {
     : 'Digite o nosso número';
 
   return (
-    <div className="min-h-screen bg-papel transition-colors duration-300 dark:bg-[#0f0c0c]">
-      <CabecalhoMarca
-        titulo="Registrar Boleto"
-        subtitulo="Selecione a empresa e preencha os dados para criar um novo boleto."
-        acoes={
-          <>
-            <BotaoAlternarTema variante="faixa" />
-            <button onClick={aoVoltar} className={classeBotaoCabecalhoContorno}>
+    <LayoutApp ativo="cadastro" empresaSelecionada={empresaSelecionada}>
+      <div className="mx-auto max-w-[1400px] px-8 py-7">
+        <TopoPagina
+          titulo="Registrar boleto"
+          descricao="Selecione a empresa e preencha os dados para criar um novo boleto."
+          acoes={
+            <button onClick={aoVoltar} className={classeBotaoSecundario}>
               Voltar
             </button>
-          </>
-        }
-      />
-
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          }
+        />
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <div className="rounded-lg bg-white px-6 py-8 shadow dark:bg-slate-900 dark:shadow-black/20">
@@ -542,7 +537,7 @@ export default function PaginaCadastro() {
           </div>
         </div>
       </div>
-    </div>
+    </LayoutApp>
   );
 }
 

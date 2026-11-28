@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { classeBotaoCabecalhoContorno } from './cabecalho-marca';
 
 type Estado =
   | { fase: 'ocioso' }
@@ -9,7 +8,7 @@ type Estado =
   | { fase: 'atualizado' }
   | { fase: 'erro'; mensagem: string };
 
-export default function BotaoVerificarAtualizacoes({ variante = 'padrao' }: { variante?: 'padrao' | 'faixa' }) {
+export default function BotaoVerificarAtualizacoes() {
   const [estado, setEstado] = useState<Estado>({ fase: 'ocioso' });
   const disponivel = typeof window !== 'undefined' && Boolean(window.atualizacoes);
 
@@ -77,9 +76,7 @@ export default function BotaoVerificarAtualizacoes({ variante = 'padrao' }: { va
       disabled={verificando || baixando}
       title={estado.fase === 'erro' ? estado.mensagem : undefined}
       className={
-        variante === 'faixa'
-          ? `${classeBotaoCabecalhoContorno} gap-2 disabled:cursor-not-allowed disabled:opacity-60`
-          : 'inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+        'inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
       }
     >
       <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

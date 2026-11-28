@@ -1,6 +1,6 @@
 {
   "name": "gestao-boletos",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Sistema de gestao de boletos multiempresa",
   "author": "Matheus Theis",
   "main": "electron/main.js",
@@ -38,8 +38,8 @@
     "build:client": "npm run build --workspace=client",
     "electron:dev": "concurrently \"npm run dev --workspace=client -- --port 5173 --strictPort\" \"wait-on tcp:5173 && cross-env ELECTRON_START_URL=http://localhost:5173 electron .\"",
     "electron:build": "npm run build && electron-builder",
-    "electron:build:win": "npm run build && electron-builder --win --config.win.signAndEditExecutable=false",
-    "electron:pack": "npm run build && electron-builder --dir --config.win.signAndEditExecutable=false"
+    "electron:build:win": "npm run build && electron-builder --win",
+    "electron:pack": "npm run build && electron-builder --dir"
   },
   "build": {
     "appId": "com.matheustheis.gestao-boletos",

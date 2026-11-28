@@ -26,4 +26,4 @@ jobs:
       - name: Build and publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run build && npx electron-builder --win --publish always --config.win.signAndEditExecutable=false
+        run: npm run build && npx electron-builder --win --publish always

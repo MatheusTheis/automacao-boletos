@@ -6,6 +6,8 @@ import { EmpresaSistema } from '../../tipos/boletos';
 
 interface BoletoEmRevisao {
   id: string;
+  // "novo": boleto da remessa a cadastrar; "pagamento": baixa vinda do PDF do banco
+  tipo: 'novo' | 'pagamento';
   empresa: string;
   cliente: string;
   nossoNumero: string;
@@ -14,6 +16,8 @@ interface BoletoEmRevisao {
   vencimento: string;
   arquivoOrigem: string;
   detectadoEm: string;
+  dataPagamento?: string;
+  valorPago?: number;
 }
 
 interface RespostaRevisao {
@@ -94,7 +98,21 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
   }, [itens]);
 
   const nomeEmpresa = (id: string) => empresas.find(item => item.id === id)?.nome || id;
-  const valorTotal = itens.reduce((soma, item) => soma + item.valor, 0);
+  const novos = itens.filter(item => item.tipo !== 'pagamento');
+  const pagamentos = itens.filter(item => item.tipo === 'pagamento');
+
+  function resumoDoQueFoiEncontrado() {
+    const partes: string[] = [];
+    if (novos.length > 0) {
+      const total = novos.reduce((soma, item) => soma + item.valor, 0);
+      partes.push(`${novos.length} boleto(s) novo(s) para cadastrar (${formatoMoeda.format(total)})`);
+    }
+    if (pagamentos.length > 0) {
+      const total = pagamentos.reduce((soma, item) => soma + (item.valorPago ?? item.valor), 0);
+      partes.push(`${pagamentos.length} pagamento(s) para dar baixa (${formatoMoeda.format(total)})`);
+    }
+    return `Encontramos nas pastas monitoradas ${partes.join(' e ')}. Revise antes de aplicar nas planilhas.`;
+  }
   const todosMarcados = itens.length > 0 && selecionados.size === itens.length;
 
   function alternar(id: string) {
@@ -107,7 +125,7 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
   }
 
   async function decidir(acao: 'aceitar' | 'descartar', ids?: string[]) {
-    if (acao === 'descartar' && ids && !window.confirm(`Descartar ${ids.length} boleto(s)? Eles nao serao cadastrados.`)) {
+    if (acao === 'descartar' && ids && !window.confirm(`Descartar ${ids.length} item(ns)? Nada sera gravado para eles.`)) {
       return;
     }
 
@@ -121,8 +139,8 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
       const r = (await resposta.json()) as ResultadoDecisao;
 
       const partes: string[] = [];
-      if (r.aceitos) partes.push(`${r.aceitos} boleto(s) cadastrado(s)`);
-      if (r.duplicados) partes.push(`${r.duplicados} ja estava(m) cadastrado(s)`);
+      if (r.aceitos) partes.push(`${r.aceitos} item(ns) aplicado(s) nas planilhas`);
+      if (r.duplicados) partes.push(`${r.duplicados} ja estava(m) aplicado(s)`);
       if (r.descartados) partes.push(`${r.descartados} descartado(s)`);
       if (r.rejeitados) partes.push(`${r.rejeitados} com erro: ${r.erros.map(e => `${e.nossoNumero} (${e.erro})`).join('; ')}`);
       setMensagem(partes.join(', ') + '.');
@@ -144,7 +162,7 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
           </svg>
-          Procurando boletos novos nas pastas...
+          Procurando boletos novos e pagamentos nas pastas...
         </div>
       )}
 
@@ -154,7 +172,7 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
           onClick={() => setAberto(true)}
           className="fixed bottom-4 right-4 z-40 rounded-full bg-marca-600 px-5 py-3 text-sm font-semibold text-white shadow-lg hover:brightness-110"
         >
-          {itens.length} boleto(s) novo(s) para revisar
+          {itens.length} item(ns) para revisar
         </button>
       )}
 
@@ -166,9 +184,7 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
               <div>
               <h2 className="text-xl font-bold">{saudacao()}! Bem-vindo de volta.</h2>
               <p className="mt-1 text-sm text-white/90">
-                {itens.length > 0
-                  ? `Encontramos ${itens.length} boleto(s) novo(s) nas pastas monitoradas que ainda nao estao cadastrados. Total de ${formatoMoeda.format(valorTotal)}. Revise antes de adicionar.`
-                  : 'Nao ha mais boletos aguardando revisao.'}
+                {itens.length > 0 ? resumoDoQueFoiEncontrado() : 'Nao ha mais nada aguardando revisao.'}
               </p>
               </div>
             </div>
@@ -192,11 +208,12 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
                           aria-label="Marcar todos"
                         />
                       </th>
+                      <th className="px-3 py-2">Tipo</th>
                       <th className="px-3 py-2">Empresa</th>
                       <th className="px-3 py-2">Cliente</th>
                       <th className="px-3 py-2">Nosso numero</th>
                       <th className="px-3 py-2 text-right">Valor</th>
-                      <th className="px-3 py-2">Emissao</th>
+                      <th className="px-3 py-2">Detalhe</th>
                       <th className="px-3 py-2">Vencimento</th>
                       <th className="px-3 py-2">Arquivo</th>
                     </tr>
@@ -218,11 +235,26 @@ export default function ModalBoletosNovos({ empresas }: { empresas: EmpresaSiste
                             onClick={evento => evento.stopPropagation()}
                           />
                         </td>
+                        <td className="px-3 py-2">
+                          {item.tipo === 'pagamento' ? (
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-100">
+                              Pago
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-marca-100 px-2 py-0.5 text-xs font-semibold text-marca-800 dark:bg-marca-900/60 dark:text-marca-100">
+                              Novo
+                            </span>
+                          )}
+                        </td>
                         <td className="px-3 py-2">{nomeEmpresa(item.empresa)}</td>
                         <td className="px-3 py-2">{item.cliente}</td>
                         <td className="px-3 py-2 font-mono text-xs">{item.nossoNumero}</td>
                         <td className="px-3 py-2 text-right">{formatoMoeda.format(item.valor)}</td>
-                        <td className="px-3 py-2">{formatarData(item.emissao)}</td>
+                        <td className="px-3 py-2 text-xs">
+                          {item.tipo === 'pagamento'
+                            ? `Pago em ${formatarData(item.dataPagamento || '')} · ${formatoMoeda.format(item.valorPago ?? item.valor)}`
+                            : `Emissao ${formatarData(item.emissao)}`}
+                        </td>
                         <td className="px-3 py-2">{formatarData(item.vencimento)}</td>
                         <td className="max-w-[10rem] truncate px-3 py-2 text-xs text-slate-500" title={item.arquivoOrigem}>
                           {item.arquivoOrigem}

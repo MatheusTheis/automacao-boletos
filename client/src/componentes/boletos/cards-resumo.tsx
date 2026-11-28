@@ -12,9 +12,54 @@ interface CardResumo {
   quantidade: number;
   valor: string;
   valorOculto: string;
-  cor: string;
+  estilo: EstiloCard;
   icone: ReactNode;
 }
+
+// Faixa de cor cheia no topo (titulo + icone) e corpo com fundo suave da
+// mesma cor, com o numero na cor forte. No modo escuro o texto clareia
+// para manter o contraste sobre o fundo escuro.
+interface EstiloCard {
+  faixa: string;
+  fundo: string;
+  texto: string;
+  textoSecundario: string;
+}
+
+const ESTILOS: Record<'total' | 'pagos' | 'emAberto' | 'atrasados' | 'vencemHoje', EstiloCard> = {
+  // Total e informativo, nao alerta: grafite neutro para nao competir com a
+  // faixa vermelha do cabecalho nem com o bordo de "Atrasados".
+  total: {
+    faixa: 'bg-zinc-700',
+    fundo: 'bg-zinc-500/10 dark:bg-zinc-400/10',
+    texto: 'text-zinc-700 dark:text-zinc-100',
+    textoSecundario: 'text-zinc-600 dark:text-zinc-300',
+  },
+  pagos: {
+    faixa: 'bg-emerald-700',
+    fundo: 'bg-emerald-600/10 dark:bg-emerald-400/10',
+    texto: 'text-emerald-700 dark:text-emerald-300',
+    textoSecundario: 'text-emerald-700/80 dark:text-emerald-300/80',
+  },
+  emAberto: {
+    faixa: 'bg-amber-600',
+    fundo: 'bg-amber-500/15 dark:bg-amber-400/10',
+    texto: 'text-amber-700 dark:text-amber-300',
+    textoSecundario: 'text-amber-700/80 dark:text-amber-300/80',
+  },
+  atrasados: {
+    faixa: 'bg-atraso-700',
+    fundo: 'bg-atraso-600/10 dark:bg-atraso-400/10',
+    texto: 'text-atraso-700 dark:text-atraso-300',
+    textoSecundario: 'text-atraso-700/80 dark:text-atraso-300/80',
+  },
+  vencemHoje: {
+    faixa: 'bg-orange-600',
+    fundo: 'bg-orange-500/10 dark:bg-orange-400/10',
+    texto: 'text-orange-700 dark:text-orange-300',
+    textoSecundario: 'text-orange-700/80 dark:text-orange-300/80',
+  },
+};
 
 function IconeTotal() {
   return (
@@ -65,7 +110,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.linhas,
       valor: formatarMoeda(valores.total),
       valorOculto: mascararMoeda(),
-      cor: 'bg-gradient-to-br from-marca-600 to-marca-800 text-white',
+      estilo: ESTILOS.total,
       icone: <IconeTotal />,
     },
     {
@@ -73,7 +118,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.pagos,
       valor: formatarMoeda(valores.pago),
       valorOculto: mascararMoeda(),
-      cor: 'bg-gradient-to-br from-emerald-500 to-green-600 text-white',
+      estilo: ESTILOS.pagos,
       icone: <IconePago />,
     },
     {
@@ -81,7 +126,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.emAberto,
       valor: formatarMoeda(valores.emAberto),
       valorOculto: mascararMoeda(),
-      cor: 'bg-gradient-to-br from-amber-400 to-yellow-600 text-white',
+      estilo: ESTILOS.emAberto,
       icone: <IconeEmAberto />,
     },
     {
@@ -89,7 +134,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.atrasados,
       valor: formatarMoeda(valores.atrasado),
       valorOculto: mascararMoeda(),
-      cor: 'bg-gradient-to-br from-atraso-600 to-atraso-800 text-white',
+      estilo: ESTILOS.atrasados,
       icone: <IconeAlerta />,
     },
     {
@@ -97,27 +142,26 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
       quantidade: totais.vencemHoje,
       valor: 'Atencao',
       valorOculto: '*******',
-      cor: 'bg-gradient-to-br from-orange-400 to-orange-600 text-white',
+      estilo: ESTILOS.vencemHoje,
       icone: <IconeAlerta />,
     },
   ];
 
   return (
     <section className="mb-6">
-      <div className="mb-3 flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-slate-100">Resumo Geral</h2>
-          <p className="text-sm text-gray-500 dark:text-slate-400">Controle visual rapido dos principais indicadores.</p>
-        </div>
-
+      {/* Ocultar valores fica colado no titulo: age sobre os numeros destes cards. */}
+      <div className="mb-3 flex items-center gap-2">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-slate-100">Resumo Geral</h2>
         <button
           type="button"
           onClick={alternarVisibilidade}
-          className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           aria-pressed={!valoresVisiveis}
+          aria-label={valoresVisiveis ? 'Ocultar valores' : 'Mostrar valores'}
+          title={valoresVisiveis ? 'Ocultar valores' : 'Mostrar valores'}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
         >
           {valoresVisiveis ? (
-            <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
               <path
                 strokeLinecap="round"
@@ -127,7 +171,7 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
               />
             </svg>
           ) : (
-            <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3l18 18" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.477 10.487A3 3 0 0012 15a3 3 0 002.121-.879" />
               <path
@@ -138,21 +182,24 @@ export default function CardsResumo({ resumo }: PropriedadesCardsResumo) {
               />
             </svg>
           )}
-          {valoresVisiveis ? 'Ocultar valores' : 'Mostrar valores'}
         </button>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
         {cards.map(card => (
-          <div key={card.titulo} className={`rounded-lg p-4 shadow ring-1 ring-inset ring-white/40 dark:ring-slate-800 ${card.cor}`}>
-            <div className="mb-2 flex items-center justify-between">
+          <div key={card.titulo} className={`overflow-hidden rounded-xl ${card.estilo.fundo}`}>
+            <div className={`flex items-center justify-between px-4 py-2 text-white ${card.estilo.faixa}`}>
               <p className="text-sm font-medium">{card.titulo}</p>
-              <span>{card.icone}</span>
+              <span aria-hidden="true">{card.icone}</span>
             </div>
-            <p className="text-3xl font-bold">
-              {valoresVisiveis ? card.quantidade : mascararNumero(card.quantidade)}
-            </p>
-            <p className="mt-1 text-xs opacity-75">{valoresVisiveis ? card.valor : card.valorOculto}</p>
+            <div className="px-4 pb-4 pt-3">
+              <p className={`text-3xl font-bold tabular-nums ${card.estilo.texto}`}>
+                {valoresVisiveis ? card.quantidade : mascararNumero(card.quantidade)}
+              </p>
+              <p className={`mt-1 text-xs tabular-nums ${card.estilo.textoSecundario}`}>
+                {valoresVisiveis ? card.valor : card.valorOculto}
+              </p>
+            </div>
           </div>
         ))}
       </div>
